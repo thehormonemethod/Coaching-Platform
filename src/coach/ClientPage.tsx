@@ -1,0 +1,388 @@
+import { useEffect, useState } from 'react'
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { callFn, supabase, upload, signedUrl } from '../lib/supabase'
+import { useAuth } from '../lib/auth'
+import { fmtChange, metricSummary, useLoad } from '../lib/data'
+import type { Checkin, CheckinForm, Habit, Note, Profile, Protocol, Task } from '../lib/types'
+import { age, ago, DAY_NAMES, nextDue, nice } from '../lib/dates'
+import { METRICS } from '../lib/defaults'
+import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
+import Chat from '../components/Chat'
+import HabitWeek from '../components/HabitWeek'
+import CheckinAnswers from '../components/CheckinAnswers'
+import TaskList, { AddTask } from './TaskList'
+
+const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['tasks', 'Tasks'], ['settings', 'Settings']]
+
+export default function ClientPage() {
+  const { id, tab = '' } = useParams()
+  const { data: client, reload } = useLoad(async () => {
+    const { data } = await supabase.from('profiles').select('*').eq('id', id!).single()
+    return data as Profile
+  }, [id])
+  if (!client) return <Loading />
+  return (
+    <div className="wrap">
+      <div className="between">
+        <div className="row"><Avatar name={client.full_name} path={client.avatar_path} /><h1 style={{ fontSize: 32 }}>{client.full_name}</h1></div>
+        <Link to="/clients" className="btn ghost sm">All clients</Link>
+      </div>
+      <nav className="tabs" aria-label="Client sections">
+        {TABS.map(([k, label]) => <NavLink key={k} end to={`/clients/${id}${k ? '/' + k : ''}`}>{label}</NavLink>)}
+      </nav>
+      {tab === '' && <Overview c={client} />}
+      {tab === 'checkins' && <Checkins c={client} />}
+      {tab === 'habits' && <Habits c={client} />}
+      {tab === 'protocols' && <Protocols c={client} />}
+      {tab === 'messages' && <Messages c={client} />}
+      {tab === 'progress' && <Progress c={client} />}
+      {tab === 'tasks' && <ClientTasks c={client} />}
+      {tab === 'settings' && <Settings c={client} onSaved={reload} />}
+    </div>
+  )
+}
+
+function Overview({ c }: { c: Profile }) {
+  const nav = useNavigate()
+  const [habitCount, setHabitCount] = useState<[number, number]>([0, 0])
+  const { data } = useLoad(async () => {
+    const [metrics, notes, last, proto] = await Promise.all([
+      metricSummary(c.id),
+      supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false }),
+      supabase.from('checkins').select('*').eq('client_id', c.id).order('submitted_at', { ascending: false }).limit(1),
+      supabase.from('protocols').select('*').eq('client_id', c.id).order('created_at', { ascending: false }).limit(1),
+    ])
+    return { metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, proto: (proto.data?.[0] ?? null) as Protocol | null }
+  }, [c.id])
+  const [noteDraft, setNoteDraft] = useState('')
+  const [notes, setNotes] = useState<Note[]>([])
+  useEffect(() => { if (data) setNotes(data.notes) }, [data])
+
+  async function addNote(e: React.FormEvent) {
+    e.preventDefault()
+    if (!noteDraft.trim()) return
+    const { data: n } = await supabase.from('coach_notes').insert({ client_id: c.id, body: noteDraft.trim() }).select().single()
+    if (n) setNotes([n as Note, ...notes]); setNoteDraft('')
+  }
+  async function delNote(n: Note) { await supabase.from('coach_notes').delete().eq('id', n.id); setNotes(notes.filter((x) => x.id !== n.id)) }
+
+  if (!data) return <Loading />
+  const a = age(c.birth_date)
+  const body = [c.sex, a ? `${a} yrs` : '', c.height_cm ? `${c.height_cm} cm` : ''].filter(Boolean).join(' · ') || 'Not set'
+  return (
+    <div className="grid">
+      <div className="card stack">
+        <div className="row">
+          <Avatar name={c.full_name} path={c.avatar_path} size="lg" />
+          <div style={{ minWidth: 0 }}><div style={{ fontFamily: 'var(--serif)', fontSize: 24 }}>{c.full_name}</div><div className="small muted" style={{ overflowWrap: 'anywhere' }}>{c.email}</div></div>
+        </div>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>{statusPill(c.status)}{c.plan_name && <span className="pill brown">{c.plan_name}</span>}{c.tags.map((t) => <span key={t} className="pill beige">{t}</span>)}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', rowGap: 10, borderTop: '1px solid var(--rose)', paddingTop: 16 }}>
+          <span className="muted">Body</span><span>{body}</span>
+          <span className="muted">Last check-in</span><span>{data.last ? ago(data.last.submitted_at) : 'Not yet'}</span>
+          <span className="muted">Last active</span><span>{ago(c.last_active_at)}</span>
+          <span className="muted">Started</span><span>{nice(c.start_date, { day: 'numeric', month: 'short', year: 'numeric' }) || 'Not set'}</span>
+          <span className="muted">Finishes</span><span>{c.end_date ? nice(c.end_date, { day: 'numeric', month: 'short', year: 'numeric' }) : <Link to={`/clients/${c.id}/settings`}>Set duration</Link>}</span>
+        </div>
+      </div>
+
+      <div className="card stack">
+        <div className="between"><h2>Coach notes</h2><span className="small muted">Only you see these</span></div>
+        <form onSubmit={addNote} className="row"><label className="hide" htmlFor="note">New note</label><input id="note" placeholder="Add a note" value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} /><button className="btn sm" aria-label="Add note"><Icon name="plus" /></button></form>
+        {notes.length === 0 ? <Empty>No notes yet</Empty> : notes.map((n) => (
+          <div key={n.id} className="soft row" style={{ alignItems: 'flex-start' }}>
+            <div style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{n.body}<div className="small muted">{nice(n.created_at)}</div></div>
+            <button className="iconbtn" aria-label="Delete note" onClick={() => delNote(n)}><Icon name="trash" size={18} /></button>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <div className="between" style={{ marginBottom: 8 }}><h2>Measurements</h2><Link to={`/clients/${c.id}/progress`} className="small">All progress</Link></div>
+        <MetricRows metrics={data.metrics} />
+      </div>
+
+      <div className="card stack">
+        <div className="between"><h2>Weekly check-in</h2></div>
+        <div className="soft" style={{ background: 'var(--petal)' }}>
+          <div style={{ fontWeight: 600 }}>Next due {DAY_NAMES[c.checkin_day]} {nice(nextDue(c.checkin_day).toISOString())}</div>
+          <div className="small">A reminder goes to her phone the day before and on the morning it's due.</div>
+        </div>
+        {data.last ? <div className="small">Last sent {ago(data.last.submitted_at).toLowerCase()} · {data.last.reviewed_at ? 'reviewed' : <b style={{ color: 'var(--berry)' }}>waiting for your review</b>}</div> : <div className="small muted">No check-ins yet</div>}
+        <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => nav(`/clients/${c.id}/checkins`)}>Open check-ins</button>
+      </div>
+
+      <div className="card">
+        <div className="between" style={{ marginBottom: 8 }}><h2>Habits</h2><span className="small"><b>{habitCount[0]}/{habitCount[1]}</b> done today</span></div>
+        <HabitWeek clientId={c.id} onCount={(d, t) => (d !== habitCount[0] || t !== habitCount[1]) && setHabitCount([d, t])} />
+      </div>
+
+      <div className="card stack">
+        <h2>Current protocol</h2>
+        {data.proto ? <ProtocolRow p={data.proto} current /> : <Empty>No protocol uploaded yet</Empty>}
+        <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => nav(`/clients/${c.id}/protocols`)}>Manage protocols</button>
+      </div>
+    </div>
+  )
+}
+
+function MetricRows({ metrics }: { metrics: Awaited<ReturnType<typeof metricSummary>> }) {
+  const keys = METRICS.filter((m) => metrics[m.key])
+  if (!keys.length) return <Empty>No measurements yet. They fill in from check-ins.</Empty>
+  return (
+    <div className="list">
+      {keys.map((m) => {
+        const s = metrics[m.key]
+        return (
+          <div key={m.key} className="row" style={{ padding: '12px 0' }}>
+            <span style={{ flex: 1 }}>{m.label}</span>
+            <b>{Number(s.last.value)} {m.unit}</b>
+            <span style={{ width: 90, textAlign: 'right', color: 'var(--plum)', fontWeight: 600 }}>{s.all.length > 1 ? fmtChange(Number(s.first.value), Number(s.last.value), m.unit) : ''}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function Checkins({ c }: { c: Profile }) {
+  const [params, setParams] = useSearchParams()
+  const { data, reload } = useLoad(async () => {
+    const { data } = await supabase.from('checkins').select('*').eq('client_id', c.id).order('submitted_at', { ascending: false })
+    return (data ?? []) as Checkin[]
+  }, [c.id])
+  const [review, setReview] = useState('')
+  const [msg, setMsg] = useState('')
+  const sel = data?.find((x) => x.id === params.get('c')) ?? data?.[0]
+  useEffect(() => { setReview(sel?.review ?? ''); setMsg('') }, [sel?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function send() {
+    if (!sel) return
+    const { error } = await supabase.from('checkins').update({ review, reviewed_at: new Date().toISOString() }).eq('id', sel.id)
+    if (error) { setMsg(error.message); return }
+    callFn('notify', { checkin_id: sel.id }).catch(() => {})
+    setMsg(`Sent. ${c.full_name.split(' ')[0]} can see it in her app now.`); reload()
+  }
+
+  if (!data) return <Loading />
+  if (!data.length) return <div className="card"><Empty>No check-ins yet. {c.full_name.split(' ')[0]} is due {DAY_NAMES[c.checkin_day]}.</Empty></div>
+  return (
+    <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', alignItems: 'start' }}>
+      <div className="card">
+        <h2 style={{ marginBottom: 8 }}>Submissions</h2>
+        {data.map((x) => (
+          <button key={x.id} className="item" style={x.id === sel?.id ? { background: 'var(--petal)', borderRadius: 16 } : undefined} onClick={() => setParams({ c: x.id })}>
+            <span style={{ flex: 1 }}><b>{nice(x.submitted_at, { weekday: 'short', day: 'numeric', month: 'short' })}</b></span>
+            {x.reviewed_at ? <span className="small muted">Reviewed</span> : <span className="pill">To review</span>}
+          </button>
+        ))}
+      </div>
+      {sel && (
+        <div className="card stack" style={{ gridColumn: 'span 2' }}>
+          <p className="kicker">Check-in · {nice(sel.submitted_at, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <CheckinAnswers c={sel} />
+          <label className="field" style={{ color: 'var(--plum)' }}>Your review
+            <textarea rows={5} value={review} onChange={(e) => setReview(e.target.value)} placeholder="What you noticed, what to focus on next week…" />
+          </label>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <button className="btn" onClick={send} disabled={!review.trim()}>{sel.reviewed_at ? 'Update review' : 'Send review'}</button>
+            <span style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Habits({ c }: { c: Profile }) {
+  const [key, setKey] = useState(0)
+  const [name, setName] = useState('')
+  const { data, reload } = useLoad(async () => {
+    const { data } = await supabase.from('habits').select('*').eq('client_id', c.id).order('sort')
+    return (data ?? []) as Habit[]
+  }, [c.id])
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); if (!name.trim()) return
+    await supabase.from('habits').insert({ client_id: c.id, name: name.trim(), sort: data?.length ?? 0 })
+    setName(''); reload(); setKey(key + 1)
+  }
+  async function toggle(h: Habit) { await supabase.from('habits').update({ active: !h.active }).eq('id', h.id); reload(); setKey(key + 1) }
+  return (
+    <div className="grid">
+      <div className="card"><h2 style={{ marginBottom: 8 }}>This week</h2><HabitWeek key={key} clientId={c.id} big /></div>
+      <div className="card stack">
+        <h2>Assigned habits</h2>
+        <form className="row" onSubmit={add}><label className="hide" htmlFor="hname">New habit</label><input id="hname" placeholder="e.g. 10 minute morning walk" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn">Add</button></form>
+        {(data ?? []).map((h) => (
+          <div key={h.id} className="between" style={{ borderTop: '1px solid var(--rose)', paddingTop: 12 }}>
+            <span style={{ color: h.active ? undefined : 'var(--muted)' }}>{h.name}</span>
+            <button className="btn ghost sm" onClick={() => toggle(h)}>{h.active ? 'Pause' : 'Turn back on'}</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ProtocolRow({ p, current }: { p: Protocol; current?: boolean }) {
+  async function open() { if (p.file_path) window.open(await signedUrl('protocols', p.file_path), '_blank') }
+  return (
+    <div className="row" style={{ padding: 14, borderRadius: 16, background: current ? 'var(--cream)' : undefined }}>
+      <Icon name="doc" size={26} />
+      <div style={{ flex: 1, minWidth: 0 }}><b>{p.title}</b><div className="small">Uploaded {nice(p.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}</div>{p.notes && <div className="small muted">{p.notes}</div>}</div>
+      {current ? <span className="pill">Current</span> : <span className="pill brown">Past</span>}
+      {p.file_path && <button className="btn ghost sm" onClick={open}>Open</button>}
+    </div>
+  )
+}
+
+function Protocols({ c }: { c: Profile }) {
+  const [f, setF] = useState<{ title: string; notes: string; file: File | null }>({ title: '', notes: '', file: null })
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const { data, reload } = useLoad(async () => {
+    const { data } = await supabase.from('protocols').select('*').eq('client_id', c.id).order('created_at', { ascending: false })
+    return (data ?? []) as Protocol[]
+  }, [c.id])
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr('')
+    try {
+      const file_path = f.file ? await upload('protocols', c.id, f.file) : null
+      const { error } = await supabase.from('protocols').insert({ client_id: c.id, title: f.title, notes: f.notes || null, file_path })
+      if (error) throw new Error(error.message)
+      callFn('notify', { protocol_client_id: c.id }).catch(() => {})
+      setF({ title: '', notes: '', file: null }); (e.target as HTMLFormElement).reset(); reload()
+    } catch (e) { setErr((e as Error).message) }
+    setBusy(false)
+  }
+  return (
+    <div className="grid">
+      <form className="card stack" onSubmit={save}>
+        <h2>Upload a new protocol</h2>
+        <p className="small muted" style={{ margin: 0 }}>The newest one shows as current on her phone. Older ones stay in her history.</p>
+        <label className="field">Title<input required placeholder="e.g. Protocol 4: Cycle sync" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+        <label className="field">File (PDF or image)<input type="file" accept="application/pdf,image/*" onChange={(e) => setF({ ...f, file: e.target.files?.[0] ?? null })} /></label>
+        <label className="field">Note for her (optional)<textarea rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
+        {err && <div className="error">{err}</div>}
+        <button className="btn" disabled={busy}>{busy ? 'Uploading…' : 'Upload protocol'}</button>
+      </form>
+      <div className="card">
+        <h2 style={{ marginBottom: 8 }}>History</h2>
+        {!data ? <Loading /> : data.length === 0 ? <Empty>Nothing uploaded yet</Empty> : data.map((p, i) => <ProtocolRow key={p.id} p={p} current={i === 0} />)}
+      </div>
+    </div>
+  )
+}
+
+function Messages({ c }: { c: Profile }) {
+  const { profile } = useAuth()
+  return <div className="card" style={{ maxWidth: 820 }}><h2 style={{ marginBottom: 16 }}>Messages with {c.full_name.split(' ')[0]}</h2><Chat clientId={c.id} meId={profile!.id} /></div>
+}
+
+function Progress({ c }: { c: Profile }) {
+  const { data, reload } = useLoad(() => metricSummary(c.id), [c.id])
+  const [f, setF] = useState({ metric: 'weight', value: '', measured_on: new Date().toISOString().slice(0, 10) })
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); const m = METRICS.find((x) => x.key === f.metric)!
+    await supabase.from('metric_entries').insert({ client_id: c.id, metric: f.metric, value: Number(f.value), unit: m.unit, measured_on: f.measured_on })
+    setF({ ...f, value: '' }); reload()
+  }
+  if (!data) return <Loading />
+  return (
+    <div className="grid">
+      <div className="card"><h2 style={{ marginBottom: 8 }}>Summary</h2><MetricRows metrics={data} /></div>
+      {METRICS.filter((m) => data[m.key]?.all.length > 1).map((m) => {
+        const all = data[m.key].all.slice(-12)
+        const vals = all.map((x) => Number(x.value)); const lo = Math.min(...vals), hi = Math.max(...vals)
+        return (
+          <div key={m.key} className="card">
+            <div className="between"><h2>{m.label}</h2><b style={{ color: 'var(--plum)' }}>{vals[vals.length - 1]} {m.unit}</b></div>
+            <div className="bars" style={{ margin: '16px 0 6px' }}>{all.map((x, i) => <span key={x.id} className={i === all.length - 1 ? 'last' : ''} style={{ height: `${hi === lo ? 60 : 20 + (80 * (Number(x.value) - lo)) / (hi - lo)}%` }} title={`${nice(x.measured_on)}: ${x.value} ${m.unit}`} />)}</div>
+            <div className="between small muted"><span>{nice(all[0].measured_on)}</span><span>{nice(all[all.length - 1].measured_on)}</span></div>
+          </div>
+        )
+      })}
+      <form className="card stack" onSubmit={add}>
+        <h2>Add a measurement</h2>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <select aria-label="Measurement" style={{ flex: '1 1 120px' }} value={f.metric} onChange={(e) => setF({ ...f, metric: e.target.value })}>{METRICS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select>
+          <input aria-label="Value" required type="number" step="0.1" style={{ flex: '1 1 100px' }} value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} />
+          <input aria-label="Date" type="date" style={{ flex: '1 1 150px' }} value={f.measured_on} onChange={(e) => setF({ ...f, measured_on: e.target.value })} />
+        </div>
+        <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
+      </form>
+    </div>
+  )
+}
+
+function ClientTasks({ c }: { c: Profile }) {
+  const { data, reload } = useLoad(async () => {
+    const { data } = await supabase.from('tasks').select('*').eq('client_id', c.id).order('done_at', { nullsFirst: true }).order('due_date')
+    return (data ?? []) as Task[]
+  }, [c.id])
+  return (
+    <div className="card stack" style={{ maxWidth: 820 }}>
+      <h2>Your tasks for {c.full_name.split(' ')[0]}</h2>
+      <AddTask clients={[c]} clientId={c.id} onAdded={reload} />
+      {data ? <TaskList tasks={data} clients={[c]} onChange={reload} showClient={false} /> : <Loading />}
+    </div>
+  )
+}
+
+function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
+  const [f, setF] = useState({ ...c, tagText: c.tags.join(', ') })
+  const [forms, setForms] = useState<CheckinForm[]>([])
+  const [msg, setMsg] = useState('')
+  const [pw, setPw] = useState('')
+  useEffect(() => { supabase.from('checkin_forms').select('*').order('created_at').then(({ data }) => setForms((data ?? []) as CheckinForm[])) }, [])
+  const set = (k: string, v: unknown) => setF({ ...f, [k]: v })
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    const { error } = await supabase.from('profiles').update({
+      full_name: f.full_name, phone: f.phone || null, sex: f.sex || null, birth_date: f.birth_date || null,
+      height_cm: f.height_cm || null, status: f.status, plan_name: f.plan_name || null, start_date: f.start_date || null,
+      end_date: f.end_date || null, checkin_form_id: f.checkin_form_id || null, checkin_day: Number(f.checkin_day),
+      timezone: f.timezone, tags: f.tagText.split(',').map((t) => t.trim()).filter(Boolean),
+    }).eq('id', c.id)
+    setMsg(error ? error.message : 'Saved'); if (!error) onSaved()
+  }
+  async function resetPw() {
+    try { await callFn('reset-password', { client_id: c.id, password: pw }); setMsg(`Password changed. Let ${c.full_name.split(' ')[0]} know the new one.`); setPw('') } catch (e) { setMsg((e as Error).message) }
+  }
+  const field = (label: string, k: keyof typeof f, type = 'text') => (
+    <label className="field">{label}<input type={type} value={(f[k] as string | number | null) ?? ''} onChange={(e) => set(k, e.target.value)} /></label>
+  )
+  return (
+    <div className="grid">
+      <form className="card stack" onSubmit={save}>
+        <h2>Details</h2>
+        {field('Full name', 'full_name')}
+        {field('Phone', 'phone', 'tel')}
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <label className="field" style={{ flex: '1 1 120px' }}>Sex<select value={f.sex ?? ''} onChange={(e) => set('sex', e.target.value)}><option value="">Not set</option><option>Female</option><option>Male</option><option>Other</option></select></label>
+          <div style={{ flex: '1 1 150px' }}>{field('Date of birth', 'birth_date', 'date')}</div>
+          <div style={{ flex: '1 1 100px' }}>{field('Height (cm)', 'height_cm', 'number')}</div>
+        </div>
+        {field('Plan or program', 'plan_name')}
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 150px' }}>{field('Start date', 'start_date', 'date')}</div>
+          <div style={{ flex: '1 1 150px' }}>{field('End date', 'end_date', 'date')}</div>
+        </div>
+        <label className="field">Status<select value={f.status} onChange={(e) => set('status', e.target.value)}><option value="active">Active</option><option value="paused">Paused</option><option value="archived">Archived (hidden, can’t check in)</option></select></label>
+        {field('Tags (comma separated)', 'tagText')}
+        <h2 style={{ marginTop: 8 }}>Check-ins</h2>
+        <label className="field">Form<select value={f.checkin_form_id ?? ''} onChange={(e) => set('checkin_form_id', e.target.value)}><option value="">Default form</option>{forms.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
+        <label className="field">Due every<select value={f.checkin_day} onChange={(e) => set('checkin_day', e.target.value)}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
+        {field('Time zone', 'timezone')}
+        <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
+        {msg && <div style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</div>}
+      </form>
+      <div className="card stack">
+        <h2>Login</h2>
+        <div className="small">Email: <b>{c.email}</b></div>
+        <label className="field">Set a new password for her<input value={pw} minLength={8} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" /></label>
+        <button className="btn ghost" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 8} onClick={resetPw}>Change password</button>
+      </div>
+    </div>
+  )
+}

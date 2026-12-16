@@ -1,0 +1,283 @@
+-- Coaching platform: stage 1 (Core) database
+-- Paste this whole file into Supabase > SQL Editor > New query, then press Run.
+-- Safe to run once on a fresh project.
+--
+-- Built so later stages slot in as new tables that hang off profiles(id):
+--   Stage 2: programs, workouts, exercises, workout_logs, meal_plans, macro_targets, food_logs
+--   Stage 3: subscriptions (Stripe), automations, challenges, challenge_entries, community_posts
+
+create extension if not exists pgcrypto;
+
+-- ---------------------------------------------------------------- people
+create table public.profiles (
+  id uuid primary key references auth.users on delete cascade,
+  role text not null default 'client' check (role in ('coach', 'client')),
+  coach_id uuid references public.profiles(id) on delete set null,
+  full_name text not null default '',
+  email text,
+  phone text,
+  avatar_path text,
+  sex text,
+  birth_date date,
+  height_cm numeric,
+  status text not null default 'active' check (status in ('active', 'paused', 'archived')),
+  plan_name text,
+  start_date date default current_date,
+  end_date date,
+  checkin_form_id uuid,
+  checkin_day int not null default 0 check (checkin_day between 0 and 6), -- 0 = Sunday
+  timezone text not null default 'Australia/Sydney',
+  tags text[] not null default '{}',
+  last_active_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+-- Helpers used by the access rules below
+create or replace function public.is_coach() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and role = 'coach');
+$$;
+
+create or replace function public.coaches(client uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = client and coach_id = auth.uid());
+$$;
+
+create or replace function public.my_coach_id() returns uuid
+language sql stable security definer set search_path = public as $$
+  select coach_id from profiles where id = auth.uid();
+$$;
+
+-- Can the signed in person see this client's things? (the client, or their coach)
+create or replace function public.can_see(client uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select client = auth.uid() or public.coaches(client);
+$$;
+
+-- New sign ups: the very first person becomes the coach.
+-- Clients are created by the coach from inside the app (see netlify/functions/create-client).
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  has_coach boolean;
+begin
+  select exists (select 1 from profiles where role = 'coach') into has_coach;
+  insert into profiles (id, email, full_name, role, coach_id)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data->>'full_name', ''),
+    case when has_coach then 'client' else 'coach' end,
+    nullif(new.raw_app_meta_data->>'coach_id', '')::uuid -- only the server can set this
+  );
+  return new;
+end $$;
+
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+alter table public.profiles enable row level security;
+create policy "see self, coach sees clients" on public.profiles for select
+  using (id = auth.uid() or coach_id = auth.uid() or id = public.my_coach_id());
+create policy "update self" on public.profiles for update using (id = auth.uid());
+create policy "coach updates clients" on public.profiles for update using (coach_id = auth.uid());
+
+-- Clients can edit their own details but never their role, coach or plan.
+create or replace function public.protect_profile() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_coach() then
+    new.role := old.role;
+    new.coach_id := old.coach_id;
+    new.status := old.status;
+    new.plan_name := old.plan_name;
+    new.checkin_form_id := old.checkin_form_id;
+    new.checkin_day := old.checkin_day;
+    new.start_date := old.start_date;
+    new.end_date := old.end_date;
+    new.tags := old.tags;
+  end if;
+  return new;
+end $$;
+create trigger protect_profile before update on public.profiles
+  for each row execute function public.protect_profile();
+
+-- ---------------------------------------------------------------- coach notes (private to the coach)
+create table public.coach_notes (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  coach_id uuid not null default auth.uid() references public.profiles(id),
+  body text not null,
+  pinned boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.coach_notes enable row level security;
+create policy "coach only" on public.coach_notes for all
+  using (coach_id = auth.uid()) with check (coach_id = auth.uid() and public.coaches(client_id));
+
+-- ---------------------------------------------------------------- tasks (coach to-do list)
+create table public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  coach_id uuid not null default auth.uid() references public.profiles(id),
+  client_id uuid references public.profiles(id) on delete cascade,
+  title text not null,
+  notes text,
+  due_date date,
+  done_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.tasks enable row level security;
+create policy "coach only" on public.tasks for all using (coach_id = auth.uid()) with check (coach_id = auth.uid());
+
+-- ---------------------------------------------------------------- check-ins
+create table public.checkin_forms (
+  id uuid primary key default gen_random_uuid(),
+  coach_id uuid not null default auth.uid() references public.profiles(id),
+  title text not null,
+  intro text,
+  -- [{ "id": "q1", "label": "Biggest win?", "type": "text|long|number|scale|yesno|photos", "required": true }]
+  questions jsonb not null default '[]',
+  is_default boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.profiles add constraint profiles_checkin_form_fk
+  foreign key (checkin_form_id) references public.checkin_forms(id) on delete set null;
+alter table public.checkin_forms enable row level security;
+create policy "coach manages" on public.checkin_forms for all using (coach_id = auth.uid()) with check (coach_id = auth.uid());
+create policy "clients read their coach's forms" on public.checkin_forms for select
+  using (coach_id = public.my_coach_id());
+
+create table public.checkins (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  form_id uuid references public.checkin_forms(id) on delete set null,
+  form_snapshot jsonb, -- the questions as they were when answered
+  answers jsonb not null default '{}',
+  photo_paths text[] not null default '{}',
+  submitted_at timestamptz not null default now(),
+  review text,
+  reviewed_at timestamptz
+);
+alter table public.checkins enable row level security;
+create policy "see" on public.checkins for select using (public.can_see(client_id));
+create policy "client submits" on public.checkins for insert with check (client_id = auth.uid());
+create policy "coach reviews" on public.checkins for update using (public.coaches(client_id));
+
+-- ---------------------------------------------------------------- measurements (weight, waist, hips, sleep...)
+create table public.metric_entries (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  metric text not null,           -- 'weight', 'waist', 'hips', 'chest', 'thigh', 'sleep', ...
+  value numeric not null,
+  unit text not null default '',  -- 'kg', 'cm', 'hrs'
+  measured_on date not null default current_date,
+  checkin_id uuid references public.checkins(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index on public.metric_entries (client_id, metric, measured_on);
+alter table public.metric_entries enable row level security;
+create policy "see" on public.metric_entries for select using (public.can_see(client_id));
+create policy "write" on public.metric_entries for all using (public.can_see(client_id)) with check (public.can_see(client_id));
+
+-- ---------------------------------------------------------------- habits
+create table public.habits (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null,
+  details text,
+  active boolean not null default true,
+  sort int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.habits enable row level security;
+create policy "see" on public.habits for select using (public.can_see(client_id));
+create policy "coach manages" on public.habits for all using (public.coaches(client_id)) with check (public.coaches(client_id));
+
+create table public.habit_logs (
+  habit_id uuid not null references public.habits(id) on delete cascade,
+  client_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  day date not null,
+  done boolean not null default true,
+  primary key (habit_id, day)
+);
+alter table public.habit_logs enable row level security;
+create policy "see" on public.habit_logs for select using (public.can_see(client_id));
+create policy "client logs" on public.habit_logs for all using (client_id = auth.uid()) with check (client_id = auth.uid());
+
+-- ---------------------------------------------------------------- protocols (PDFs etc, newest = current)
+create table public.protocols (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  notes text,
+  file_path text,
+  created_at timestamptz not null default now()
+);
+alter table public.protocols enable row level security;
+create policy "see" on public.protocols for select using (public.can_see(client_id));
+create policy "coach manages" on public.protocols for all using (public.coaches(client_id)) with check (public.coaches(client_id));
+
+-- ---------------------------------------------------------------- messaging (one conversation per client)
+create table public.messages (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  sender_id uuid not null default auth.uid() references public.profiles(id),
+  body text not null default '',
+  attachment_path text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index on public.messages (client_id, created_at);
+alter table public.messages enable row level security;
+create policy "see" on public.messages for select using (public.can_see(client_id));
+create policy "send" on public.messages for insert with check (sender_id = auth.uid() and public.can_see(client_id));
+create policy "mark read" on public.messages for update using (public.can_see(client_id) and sender_id <> auth.uid());
+create or replace function public.only_read_at() returns trigger language plpgsql as $$
+begin
+  new.body := old.body; new.sender_id := old.sender_id; new.client_id := old.client_id;
+  new.attachment_path := old.attachment_path; new.created_at := old.created_at;
+  return new;
+end $$;
+create trigger only_read_at before update on public.messages for each row execute function public.only_read_at();
+
+-- ---------------------------------------------------------------- phone notifications
+create table public.push_subscriptions (
+  endpoint text primary key,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  keys jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subscriptions enable row level security;
+create policy "own" on public.push_subscriptions for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+create table public.reminder_log (
+  client_id uuid not null references public.profiles(id) on delete cascade,
+  kind text not null,
+  for_date date not null,
+  sent_at timestamptz not null default now(),
+  primary key (client_id, kind, for_date)
+);
+alter table public.reminder_log enable row level security; -- only the server touches this
+
+-- ---------------------------------------------------------------- live updates for chat
+alter publication supabase_realtime add table public.messages;
+
+-- ---------------------------------------------------------------- file storage
+insert into storage.buckets (id, name, public) values
+  ('protocols', 'protocols', false),
+  ('photos', 'photos', false),
+  ('attachments', 'attachments', false),
+  ('avatars', 'avatars', false)
+on conflict do nothing;
+
+-- Files live under <client id>/... so the same can_see rule applies.
+create policy "read own or coached files" on storage.objects for select
+  using (bucket_id in ('protocols', 'photos', 'attachments', 'avatars')
+         and public.can_see(((storage.foldername(name))[1])::uuid));
+create policy "upload own or coached files" on storage.objects for insert
+  with check (bucket_id in ('protocols', 'photos', 'attachments', 'avatars')
+         and public.can_see(((storage.foldername(name))[1])::uuid)
+         and (bucket_id <> 'protocols' or public.is_coach()));
+create policy "coach deletes files" on storage.objects for delete
+  using (bucket_id in ('protocols', 'photos', 'attachments', 'avatars')
+         and public.coaches(((storage.foldername(name))[1])::uuid));

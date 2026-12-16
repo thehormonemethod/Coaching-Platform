@@ -1,0 +1,43 @@
+export type Role = 'coach' | 'client'
+
+export interface Profile {
+  id: string
+  role: Role
+  coach_id: string | null
+  full_name: string
+  email: string | null
+  phone: string | null
+  avatar_path: string | null
+  sex: string | null
+  birth_date: string | null
+  height_cm: number | null
+  status: 'active' | 'paused' | 'archived'
+  plan_name: string | null
+  start_date: string | null
+  end_date: string | null
+  checkin_form_id: string | null
+  checkin_day: number
+  timezone: string
+  tags: string[]
+  last_active_at: string | null
+  created_at: string
+}
+
+export type QuestionType = 'text' | 'long' | 'number' | 'scale' | 'yesno' | 'photos'
+export interface Question { id: string; label: string; type: QuestionType; required?: boolean; metric?: string; unit?: string }
+
+export interface CheckinForm { id: string; coach_id: string; title: string; intro: string | null; questions: Question[]; is_default: boolean; created_at: string }
+
+export interface Checkin {
+  id: string; client_id: string; form_id: string | null; form_snapshot: Question[] | null
+  answers: Record<string, string | number | boolean>; photo_paths: string[]
+  submitted_at: string; review: string | null; reviewed_at: string | null
+}
+
+export interface Metric { id: string; client_id: string; metric: string; value: number; unit: string; measured_on: string }
+export interface Habit { id: string; client_id: string; name: string; details: string | null; active: boolean; sort: number }
+export interface HabitLog { habit_id: string; client_id: string; day: string; done: boolean }
+export interface Protocol { id: string; client_id: string; title: string; notes: string | null; file_path: string | null; created_at: string }
+export interface Message { id: string; client_id: string; sender_id: string; body: string; attachment_path: string | null; created_at: string; read_at: string | null }
+export interface Task { id: string; coach_id: string; client_id: string | null; title: string; notes: string | null; due_date: string | null; done_at: string | null; created_at: string }
+export interface Note { id: string; client_id: string; body: string; pinned: boolean; created_at: string }

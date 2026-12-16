@@ -1,0 +1,61 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './lib/auth'
+import { supabase } from './lib/supabase'
+import { Loading } from './components/ui'
+import Login from './pages/Login'
+import CoachLayout from './coach/CoachLayout'
+import CoachHome from './coach/CoachHome'
+import Clients from './coach/Clients'
+import ClientPage from './coach/ClientPage'
+import CheckinsPage from './coach/CheckinsPage'
+import Inbox from './coach/Inbox'
+import Tasks from './coach/Tasks'
+import Forms from './coach/Forms'
+import CoachSettings from './coach/CoachSettings'
+import ClientLayout from './client/ClientLayout'
+import Home from './client/Home'
+import CheckinPage from './client/CheckinPage'
+import ProtocolsPage from './client/ProtocolsPage'
+import ChatPage from './client/ChatPage'
+import Me from './client/Me'
+
+function Gate() {
+  const { session, profile, loading } = useAuth()
+  if (loading) return <div className="center-page"><Loading /></div>
+  if (!session) return <Login />
+  if (!profile) return <div className="center-page"><div className="card stack" style={{ maxWidth: 420 }}><h2>We couldn't find your account</h2><button className="btn" onClick={() => supabase.auth.signOut()}>Log out</button></div></div>
+  if (profile.role === 'client' && (!profile.coach_id || profile.status === 'archived')) {
+    return <div className="center-page"><div className="card stack" style={{ maxWidth: 420 }}><h2>Your account isn't active</h2><p style={{ margin: 0 }}>Message Sammie and she'll sort it out.</p><button className="btn ghost" onClick={() => supabase.auth.signOut()}>Log out</button></div></div>
+  }
+  if (profile.role === 'coach') return (
+    <Routes>
+      <Route element={<CoachLayout />}>
+        <Route index element={<CoachHome />} />
+        <Route path="clients" element={<Clients />} />
+        <Route path="clients/:id/:tab?" element={<ClientPage />} />
+        <Route path="checkins" element={<CheckinsPage />} />
+        <Route path="messages/:id?" element={<Inbox />} />
+        <Route path="tasks" element={<Tasks />} />
+        <Route path="forms" element={<Forms />} />
+        <Route path="settings" element={<CoachSettings />} />
+        <Route path="*" element={<Navigate to="/" />} />
+      </Route>
+    </Routes>
+  )
+  return (
+    <Routes>
+      <Route element={<ClientLayout />}>
+        <Route index element={<Home />} />
+        <Route path="checkin" element={<CheckinPage />} />
+        <Route path="protocols" element={<ProtocolsPage />} />
+        <Route path="chat" element={<ChatPage />} />
+        <Route path="me" element={<Me />} />
+        <Route path="*" element={<Navigate to="/" />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export default function App() {
+  return <AuthProvider><BrowserRouter><Gate /></BrowserRouter></AuthProvider>
+}

@@ -1,0 +1,34 @@
+import { admin, caller, json, pushTo } from '../lib/shared.mts'
+
+/** Called by the app right after something happens that the other person should hear about. */
+export default async (req: Request) => {
+  const me = await caller(req)
+  if (!me) return json({ error: 'Not logged in' }, 401)
+  const b = await req.json().catch(() => ({}))
+  const first = (n: string) => (n || '').split(' ')[0] || 'Your client'
+
+  // A new chat message
+  if (b.message_id) {
+    const { data: m } = await admin.from('messages').select('*').eq('id', b.message_id).single()
+    if (!m || m.sender_id !== me.id) return json({ ok: false })
+    if (me.role === 'coach') await pushTo(m.client_id, { title: 'Sammie', body: m.body || 'Sent you something', url: '/chat' })
+    else if (me.coach_id) await pushTo(me.coach_id, { title: first(me.full_name), body: m.body || 'Sent you something', url: `/messages/${me.id}` })
+  }
+  // Coach reviewed a check-in
+  if (b.checkin_id && me.role === 'coach') {
+    const { data: c } = await admin.from('checkins').select('client_id').eq('id', b.checkin_id).single()
+    const { data: p } = c ? await admin.from('profiles').select('coach_id').eq('id', c.client_id).single() : { data: null }
+    if (c && p?.coach_id === me.id) await pushTo(c.client_id, { title: 'Your check-in review is in 🤎', body: 'Tap to read what Sammie said', url: '/checkin' })
+  }
+  // Client sent a check-in
+  if (b.new_checkin_id && me.role === 'client' && me.coach_id) {
+    const { data: c } = await admin.from('checkins').select('id, client_id').eq('id', b.new_checkin_id).single()
+    if (c?.client_id === me.id) await pushTo(me.coach_id, { title: 'New check-in', body: `${first(me.full_name)} just checked in`, url: `/clients/${me.id}/checkins?c=${c.id}` })
+  }
+  // Coach uploaded a new protocol
+  if (b.protocol_client_id && me.role === 'coach') {
+    const { data: p } = await admin.from('profiles').select('coach_id').eq('id', b.protocol_client_id).single()
+    if (p?.coach_id === me.id) await pushTo(b.protocol_client_id, { title: 'New protocol from Sammie', body: 'Your updated plan is ready', url: '/protocols' })
+  }
+  return json({ ok: true })
+}
