@@ -60,7 +60,7 @@ export default function Home() {
       </div>
 
       {lastReview && (
-        <Link to="/checkin" className="card tight" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <Link to={`/checkin?c=${lastReview.id}`} className="card tight" style={{ textDecoration: 'none', color: 'inherit' }}>
           <p className="kicker">New from Sammie</p>
           <div style={{ marginTop: 6, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{lastReview.review}</div>
           <div className="small" style={{ color: 'var(--berry)', fontWeight: 600, marginTop: 6 }}>Read your review</div>

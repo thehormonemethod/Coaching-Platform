@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { callFn, supabase, upload } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
@@ -25,7 +26,12 @@ export default function CheckinPage() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [again, setAgain] = useState(false)
-  const [open, setOpen] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  const [open, setOpen] = useState<string | null>(params.get('c'))
+  useEffect(() => {
+    const id = params.get('c'); if (!id || !data) return
+    setOpen(id); setTimeout(() => document.getElementById(`ci-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+  }, [params, data])
 
   if (!data) return <Loading />
   const qs: Question[] = data.form?.questions ?? DEFAULT_QUESTIONS
@@ -87,7 +93,7 @@ export default function CheckinPage() {
         <div className="card tight">
           <h2 style={{ marginBottom: 8 }}>Past check-ins</h2>
           {data.status.all.map((c) => (
-            <div key={c.id} style={{ borderTop: '1px solid var(--rose)', padding: '12px 0' }}>
+            <div key={c.id} id={`ci-${c.id}`} style={{ borderTop: '1px solid var(--rose)', padding: '12px 0' }}>
               <button className="between" style={{ all: 'unset', cursor: 'pointer', display: 'flex', width: '100%', justifyContent: 'space-between' }} onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
                 <b>{nice(c.submitted_at, { weekday: 'short', day: 'numeric', month: 'short' })}</b>
                 {c.reviewed_at ? <span className="pill">Review in</span> : <span className="small muted">Waiting for review</span>}

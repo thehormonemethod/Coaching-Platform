@@ -16,9 +16,14 @@ export default async (req: Request) => {
   }
   // Coach reviewed a check-in
   if (b.checkin_id && me.role === 'coach') {
-    const { data: c } = await admin.from('checkins').select('client_id').eq('id', b.checkin_id).single()
+    const { data: c } = await admin.from('checkins').select('id, client_id, review, review_audio_path').eq('id', b.checkin_id).single()
     const { data: p } = c ? await admin.from('profiles').select('coach_id').eq('id', c.client_id).single() : { data: null }
-    if (c && p?.coach_id === me.id) await pushTo(c.client_id, { title: 'Your check-in review is in 🤎', body: 'Tap to read what Sammie said', url: '/checkin' })
+    if (c && p?.coach_id === me.id) {
+      const text = (c.review || '').replace(/\s+/g, ' ').trim()
+      const hasLink = /https?:\/\//.test(text)
+      const body = text ? (text.length > 120 ? text.slice(0, 117) + '…' : text) : c.review_audio_path ? 'Sammie sent you a voice note' : 'Tap to read what Sammie said'
+      await pushTo(c.client_id, { title: hasLink ? 'Your check-in review is in 🤎 (with a video)' : 'Your check-in review is in 🤎', body, url: `/checkin?c=${c.id}` })
+    }
   }
   // Client sent a check-in
   if (b.new_checkin_id && me.role === 'client' && me.coach_id) {
