@@ -15,7 +15,7 @@ export default function AddClient({ onClose, onAdded }: { onClose: () => void; o
   const [done, setDone] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  const invite = `Hey ${f.full_name.split(' ')[0]}! Your coaching app is ready 🤎\n\n1. Open ${location.origin} on your phone\n2. Log in with ${f.email}\n3. Password: ${f.password}\n\nThen tap Share and “Add to Home Screen” so it sits on your phone like an app. You can change your password in the Me tab.`
+  const invite = `Hey ${f.full_name.split(' ')[0]}! Your coaching app is ready 🤎\n\n1. Open ${location.origin} on your phone\n2. Log in with ${f.email}\n3. Password: ${f.password}\n\n4. Tap Share, then “Add to Home Screen” so it sits on your phone like an app, and open it from there\n5. Go to the Me tab and tap “Turn on reminders” so you hear from me when I reply to your check-ins\n\nYou can change your password in the Me tab too.`
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr('')
