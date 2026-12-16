@@ -14,6 +14,7 @@ import HabitWeek from '../components/HabitWeek'
 import CheckinAnswers from '../components/CheckinAnswers'
 import TaskList, { AddTask } from './TaskList'
 import ProtocolViewer from '../components/ProtocolViewer'
+import { currentFocus, FocusList, previousFocus, STATUS, type FollowStatus } from '../components/Focus'
 
 const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['tasks', 'Tasks'], ['settings', 'Settings']]
 
@@ -77,10 +78,10 @@ function Overview({ c }: { c: Profile }) {
     const [metrics, notes, last, proto] = await Promise.all([
       metricSummary(c.id),
       supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false }),
-      supabase.from('checkins').select('*').eq('client_id', c.id).order('submitted_at', { ascending: false }).limit(1),
+      supabase.from('checkins').select('*').eq('client_id', c.id).order('submitted_at', { ascending: false }).limit(12),
       supabase.from('protocols').select('*').eq('client_id', c.id).order('created_at', { ascending: false }).limit(1),
     ])
-    return { metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, proto: (proto.data?.[0] ?? null) as Protocol | null }
+    return { metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
   }, [c.id])
   const [noteDraft, setNoteDraft] = useState('')
   const [notes, setNotes] = useState<Note[]>([])
@@ -97,8 +98,18 @@ function Overview({ c }: { c: Profile }) {
   if (!data) return <Loading />
   const a = age(c.birth_date)
   const body = [c.sex, a ? `${a} yrs` : '', c.height_cm ? `${c.height_cm} cm` : ''].filter(Boolean).join(' · ') || 'Not set'
+  const focus = currentFocus(data.recent)
   return (
     <div className="grid">
+      <div className="card" style={{ border: '1.5px solid var(--pink)' }}>
+        <div className="between" style={{ marginBottom: 6 }}>
+          <h2>Focus until next check-in</h2>
+          {focus && <span className="small muted">Set {nice(focus.set.reviewed_at)} · due {DAY_NAMES[c.checkin_day]}</span>}
+        </div>
+        {focus ? <FocusList items={focus.set.focus} statuses={focus.next?.focus_followup ?? {}} />
+          : <Empty>No focus set yet. Add one when you review a check-in.</Empty>}
+        <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${c.id}/checkins`)}>{focus?.next ? 'Follow up in check-in' : 'Open check-ins'}</button>
+      </div>
       <div className="card stack">
         <div className="row">
           <Avatar name={c.full_name} path={c.avatar_path} size="lg" />
@@ -181,13 +192,15 @@ function Checkins({ c }: { c: Profile }) {
   }, [c.id])
   const [review, setReview] = useState('')
   const [editing, setEditing] = useState(false)
+  const [focus, setFocus] = useState<string[]>([])
+  const [focusDraft, setFocusDraft] = useState('')
   const [audio, setAudio] = useState<File | null>(null)
   const [recording, setRecording] = useState(false)
   const [rec] = useState(() => ({ r: null as VoiceRecorder | null }))
   const [msg, setMsg] = useState('')
   const first = c.full_name.split(' ')[0]
   const sel = data?.find((x) => x.id === params.get('c')) ?? data?.[0]
-  useEffect(() => { setReview(sel?.review ?? ''); setEditing(!sel?.reviewed_at); setAudio(null); setMsg('') }, [sel?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setReview(sel?.review ?? ''); setFocus(sel?.focus ?? []); setFocusDraft(''); setEditing(!sel?.reviewed_at); setAudio(null); setMsg('') }, [sel?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function toggleRec() {
     if (!recording) {
@@ -198,11 +211,17 @@ function Checkins({ c }: { c: Profile }) {
     if (!sel) return
     try {
       const review_audio_path = audio ? await upload('attachments', c.id, audio) : sel.review_audio_path
-      const { error } = await supabase.from('checkins').update({ review, review_audio_path, reviewed_at: new Date().toISOString() }).eq('id', sel.id)
+      const { error } = await supabase.from('checkins').update({ review, review_audio_path, focus: focusDraft.trim() ? [...focus, focusDraft.trim()] : focus, reviewed_at: new Date().toISOString() }).eq('id', sel.id)
       if (error) throw new Error(error.message)
       callFn('notify', { checkin_id: sel.id }).catch(() => {})
       setEditing(false); setMsg(`${first} got a notification. The review sits with this check-in in her app.`); reload()
     } catch (e) { setMsg((e as Error).message) }
+  }
+  async function follow(i: number, st: FollowStatus) {
+    if (!sel) return
+    const cur = { ...(sel.focus_followup ?? {}) }
+    if (cur[String(i)] === st) delete cur[String(i)]; else cur[String(i)] = st
+    await supabase.from('checkins').update({ focus_followup: cur }).eq('id', sel.id); reload()
   }
   async function share() {
     if (!sel) return
@@ -228,11 +247,45 @@ function Checkins({ c }: { c: Profile }) {
         <div className="card stack" style={{ gridColumn: 'span 2' }}>
           <p className="kicker">Check-in · {nice(sel.submitted_at, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <CheckinAnswers c={sel} />
+          {(() => {
+            const prev = previousFocus(data, sel)
+            if (!prev) return null
+            return (
+              <div className="soft">
+                <p className="kicker">Follow up · focus you set {nice(prev.reviewed_at)}</p>
+                {prev.focus.map((t, i) => (
+                  <div key={i} className="row" style={{ padding: '10px 0', borderTop: '1px solid var(--rose)', flexWrap: 'wrap' }}>
+                    <span style={{ flex: '1 1 220px' }}>{t}</span>
+                    {(Object.keys(STATUS) as FollowStatus[]).map((k) => {
+                      const on = sel.focus_followup?.[String(i)] === k
+                      return <button key={k} className="btn sm" style={on ? { background: STATUS[k].bg, color: STATUS[k].ink } : { background: 'var(--paper)', color: 'var(--ink)' }} aria-pressed={on} onClick={() => follow(i, k)}>{STATUS[k].label}</button>
+                    })}
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
           {editing ? (
             <div className="stack" style={{ border: '1.5px solid var(--rose)', borderRadius: 'var(--r)', padding: 18, gap: 10 }}>
               <label className="field" style={{ color: 'var(--plum)' }}>Your review of this check-in
                 <textarea rows={5} value={review} onChange={(e) => setReview(e.target.value)} placeholder="What you noticed, what to focus on next week. You can paste a video link (like a Loom) too." />
               </label>
+              <div>
+                <div style={{ fontWeight: 600, color: 'var(--plum)' }}>Focus until next check-in</div>
+                <div className="small muted">Shows on their dashboard and yours, so you both know what to follow up.</div>
+                {focus.map((t, i) => (
+                  <div key={i} className="row" style={{ padding: '6px 0' }}>
+                    <span style={{ width: 24, height: 24, borderRadius: 99, background: 'var(--petal)', color: 'var(--plum)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{i + 1}</span>
+                    <span style={{ flex: 1 }}>{t}</span>
+                    <button className="btn ghost sm" onClick={() => setFocus(focus.filter((_, j) => j !== i))}>Remove</button>
+                  </div>
+                ))}
+                <form className="row" style={{ marginTop: 6 }} onSubmit={(e) => { e.preventDefault(); if (focusDraft.trim()) { setFocus([...focus, focusDraft.trim()]); setFocusDraft('') } }}>
+                  <label className="hide" htmlFor="focus-new">New focus</label>
+                  <input id="focus-new" placeholder="e.g. Protein at breakfast every day" value={focusDraft} onChange={(e) => setFocusDraft(e.target.value)} />
+                  <button className="btn ghost">Add</button>
+                </form>
+              </div>
               {audio && <div className="row small"><audio controls src={URL.createObjectURL(audio)} style={{ height: 36 }} /><button className="btn ghost sm" onClick={() => setAudio(null)}>Remove</button></div>}
               <div className="row" style={{ flexWrap: 'wrap' }}>
                 <button className="btn" onClick={send} disabled={!review.trim() && !audio && !sel.review_audio_path}>Send review</button>
@@ -253,6 +306,7 @@ function Checkins({ c }: { c: Profile }) {
               <div style={{ padding: '14px 18px', whiteSpace: 'pre-wrap' }} className="stack">
                 {sel.review && <Linkify text={sel.review} />}
                 {sel.review_audio_path && <ReviewAudio path={sel.review_audio_path} />}
+                {sel.focus?.length > 0 && <div><div style={{ fontWeight: 600, color: 'var(--plum)' }}>Focus until next check-in</div><FocusList items={sel.focus} /></div>}
               </div>
             </div>
           )}

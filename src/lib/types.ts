@@ -31,7 +31,7 @@ export interface CheckinForm { id: string; coach_id: string; title: string; intr
 export interface Checkin {
   id: string; client_id: string; form_id: string | null; form_snapshot: Question[] | null
   answers: Record<string, string | number | boolean>; photo_paths: string[]
-  submitted_at: string; review: string | null; review_audio_path: string | null; reviewed_at: string | null
+  submitted_at: string; review: string | null; review_audio_path: string | null; focus: string[]; focus_followup: Record<string, 'done' | 'partly' | 'not'>; reviewed_at: string | null
 }
 
 export interface Metric { id: string; client_id: string; metric: string; value: number; unit: string; measured_on: string }

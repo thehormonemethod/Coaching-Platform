@@ -157,6 +157,8 @@ create table public.checkins (
   submitted_at timestamptz not null default now(),
   review text,
   review_audio_path text,
+  focus jsonb not null default '[]',          -- homework set with this review: ["Protein at breakfast", ...]
+  focus_followup jsonb not null default '{}', -- how the previous focus went: { "0": "done" | "partly" | "not" }
   reviewed_at timestamptz
 );
 alter table public.checkins enable row level security;

@@ -7,6 +7,7 @@ import type { Habit, HabitLog, Metric } from '../lib/types'
 import { DAY_NAMES, isoDay, nice } from '../lib/dates'
 import { Avatar, Empty, Loading } from '../components/ui'
 import { checkinStatus } from './useCheckinStatus'
+import { currentFocus, FocusList } from '../components/Focus'
 
 export default function Home() {
   const { profile } = useAuth()
@@ -66,6 +67,17 @@ export default function Home() {
           <div className="small" style={{ color: 'var(--berry)', fontWeight: 600, marginTop: 6 }}>Read your review</div>
         </Link>
       )}
+
+      {(() => {
+        const f = currentFocus(status.all)
+        if (!f || f.next) return null
+        return (
+          <div className="card tight" style={{ border: '1.5px solid var(--pink)' }}>
+            <p className="kicker">Your focus until {DAY_NAMES[p.checkin_day]}</p>
+            <FocusList items={f.set.focus} />
+          </div>
+        )
+      })()}
 
       <div className="card tight">
         <div className="between"><h2>Today's habits</h2><b className="small">{data.habits.filter((h) => done[h.id]).length}/{data.habits.length}</b></div>
