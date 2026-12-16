@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getClients, lastCheckins, useLoad, weightChanges } from '../lib/data'
+import { currentProtocols, getClients, lastCheckins, useLoad, weightChanges } from '../lib/data'
 import { Loading } from '../components/ui'
 import ClientTable from './ClientTable'
 import AddClient from './AddClient'
@@ -9,8 +9,8 @@ export default function Clients() {
   const [status, setStatus] = useState('active')
   const [adding, setAdding] = useState(false)
   const { data, reload } = useLoad(async () => {
-    const [clients, last, weights] = await Promise.all([getClients(true), lastCheckins(), weightChanges()])
-    return { clients, last, weights }
+    const [clients, last, weights, protos] = await Promise.all([getClients(true), lastCheckins(), weightChanges(), currentProtocols()])
+    return { clients, last, weights, protos }
   })
   const list = (data?.clients ?? []).filter((c) => (status === 'all' || c.status === status) &&
     (c.full_name + ' ' + (c.email ?? '') + ' ' + (c.plan_name ?? '')).toLowerCase().includes(q.toLowerCase()))
@@ -24,7 +24,7 @@ export default function Clients() {
             <option value="active">Active</option><option value="paused">Paused</option><option value="archived">Archived</option><option value="all">Everyone</option>
           </select>
         </div>
-        {data ? <ClientTable clients={list} last={data.last} weights={data.weights} /> : <Loading />}
+        {data ? <ClientTable clients={list} last={data.last} weights={data.weights} protos={data.protos} /> : <Loading />}
       </div>
       {adding && <AddClient onClose={() => setAdding(false)} onAdded={reload} />}
     </div>

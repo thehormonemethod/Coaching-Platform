@@ -8,6 +8,7 @@ import { DEFAULT_QUESTIONS } from '../lib/defaults'
 import { Loading } from '../components/ui'
 import CheckinAnswers from '../components/CheckinAnswers'
 import { checkinStatus } from './useCheckinStatus'
+import { Linkify, ReviewAudio } from '../coach/ClientPage'
 
 export default function CheckinPage() {
   const { profile } = useAuth()
@@ -89,11 +90,11 @@ export default function CheckinPage() {
             <div key={c.id} style={{ borderTop: '1px solid var(--rose)', padding: '12px 0' }}>
               <button className="between" style={{ all: 'unset', cursor: 'pointer', display: 'flex', width: '100%', justifyContent: 'space-between' }} onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
                 <b>{nice(c.submitted_at, { weekday: 'short', day: 'numeric', month: 'short' })}</b>
-                {c.review ? <span className="pill">Review in</span> : <span className="small muted">Waiting for review</span>}
+                {c.reviewed_at ? <span className="pill">Review in</span> : <span className="small muted">Waiting for review</span>}
               </button>
               {open === c.id && (
                 <div className="stack" style={{ marginTop: 12 }}>
-                  {c.review && <div className="soft" style={{ background: 'var(--petal)' }}><p className="kicker">From Sammie</p><div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{c.review}</div></div>}
+                  {(c.review || c.review_audio_path) && <div className="soft stack" style={{ background: 'var(--petal)', gap: 6 }}><p className="kicker">From Sammie</p>{c.review && <div style={{ whiteSpace: 'pre-wrap' }}><Linkify text={c.review} /></div>}{c.review_audio_path && <ReviewAudio path={c.review_audio_path} />}</div>}
                   <CheckinAnswers c={c} />
                 </div>
               )}

@@ -51,3 +51,17 @@ export function fmtChange(a: number, b: number, unit = 'kg') {
   if (d === 0) return `0 ${unit}`
   return `${d > 0 ? '+' : '−'}${Math.abs(d)} ${unit}`
 }
+
+/** Current (newest) protocol per client, for end dates */
+export async function currentProtocols() {
+  const { data } = await supabase.from('protocols').select('id, client_id, title, ends_on, created_at').order('created_at', { ascending: false })
+  const map: Record<string, { id: string; title: string; ends_on: string | null }> = {}
+  for (const p of (data ?? []) as { id: string; client_id: string; title: string; ends_on: string | null }[]) if (!map[p.client_id]) map[p.client_id] = p
+  return map
+}
+
+export function daysUntil(day: string) {
+  const d = new Date(day + 'T00:00:00').getTime()
+  const t = new Date(); t.setHours(0, 0, 0, 0)
+  return Math.round((d - t.getTime()) / 86400000)
+}

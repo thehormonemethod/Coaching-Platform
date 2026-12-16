@@ -156,6 +156,7 @@ create table public.checkins (
   photo_paths text[] not null default '{}',
   submitted_at timestamptz not null default now(),
   review text,
+  review_audio_path text,
   reviewed_at timestamptz
 );
 alter table public.checkins enable row level security;
@@ -211,6 +212,7 @@ create table public.protocols (
   title text not null,
   notes text,
   file_path text,
+  ends_on date,
   created_at timestamptz not null default now()
 );
 alter table public.protocols enable row level security;
@@ -224,6 +226,8 @@ create table public.messages (
   sender_id uuid not null default auth.uid() references public.profiles(id),
   body text not null default '',
   attachment_path text,
+  kind text not null default 'text' check (kind in ('text', 'voice', 'file')),
+  reactions jsonb not null default '{}', -- { "<user id>": "🤎" }
   created_at timestamptz not null default now(),
   read_at timestamptz
 );
@@ -231,11 +235,12 @@ create index on public.messages (client_id, created_at);
 alter table public.messages enable row level security;
 create policy "see" on public.messages for select using (public.can_see(client_id));
 create policy "send" on public.messages for insert with check (sender_id = auth.uid() and public.can_see(client_id));
-create policy "mark read" on public.messages for update using (public.can_see(client_id) and sender_id <> auth.uid());
+create policy "read and react" on public.messages for update using (public.can_see(client_id));
 create or replace function public.only_read_at() returns trigger language plpgsql as $$
 begin
   new.body := old.body; new.sender_id := old.sender_id; new.client_id := old.client_id;
-  new.attachment_path := old.attachment_path; new.created_at := old.created_at;
+  new.attachment_path := old.attachment_path; new.created_at := old.created_at; new.kind := old.kind;
+  if old.sender_id = auth.uid() then new.read_at := old.read_at; end if;
   return new;
 end $$;
 create trigger only_read_at before update on public.messages for each row execute function public.only_read_at();

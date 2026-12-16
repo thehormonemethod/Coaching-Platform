@@ -31,13 +31,13 @@ export interface CheckinForm { id: string; coach_id: string; title: string; intr
 export interface Checkin {
   id: string; client_id: string; form_id: string | null; form_snapshot: Question[] | null
   answers: Record<string, string | number | boolean>; photo_paths: string[]
-  submitted_at: string; review: string | null; reviewed_at: string | null
+  submitted_at: string; review: string | null; review_audio_path: string | null; reviewed_at: string | null
 }
 
 export interface Metric { id: string; client_id: string; metric: string; value: number; unit: string; measured_on: string }
 export interface Habit { id: string; client_id: string; name: string; details: string | null; active: boolean; sort: number }
 export interface HabitLog { habit_id: string; client_id: string; day: string; done: boolean }
-export interface Protocol { id: string; client_id: string; title: string; notes: string | null; file_path: string | null; created_at: string }
-export interface Message { id: string; client_id: string; sender_id: string; body: string; attachment_path: string | null; created_at: string; read_at: string | null }
+export interface Protocol { id: string; client_id: string; title: string; notes: string | null; file_path: string | null; ends_on: string | null; created_at: string }
+export interface Message { id: string; client_id: string; sender_id: string; body: string; attachment_path: string | null; kind: 'text' | 'voice' | 'file'; reactions: Record<string, string>; created_at: string; read_at: string | null }
 export interface Task { id: string; coach_id: string; client_id: string | null; title: string; notes: string | null; due_date: string | null; done_at: string | null; created_at: string }
 export interface Note { id: string; client_id: string; body: string; pinned: boolean; created_at: string }

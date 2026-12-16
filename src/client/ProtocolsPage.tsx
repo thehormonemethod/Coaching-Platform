@@ -1,14 +1,16 @@
-import { supabase, signedUrl } from '../lib/supabase'
+import { useState } from 'react'
+import { supabase } from '../lib/supabase'
+import ProtocolViewer from '../components/ProtocolViewer'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import type { Protocol } from '../lib/types'
 import { nice } from '../lib/dates'
 import { Empty, Loading } from '../components/ui'
 
-async function open(p: Protocol) { if (p.file_path) window.open(await signedUrl('protocols', p.file_path), '_blank') }
-
 export default function ProtocolsPage() {
   const { profile } = useAuth()
+  const [view, setView] = useState<Protocol | null>(null)
+  const open = (p: Protocol) => setView(p)
   const { data } = useLoad(async () => {
     const { data } = await supabase.from('protocols').select('*').eq('client_id', profile!.id).order('created_at', { ascending: false })
     return (data ?? []) as Protocol[]
@@ -22,7 +24,7 @@ export default function ProtocolsPage() {
         <div style={{ background: 'var(--chocolate)', color: 'var(--cream)', borderRadius: 'var(--r)', padding: 18 }}>
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--beige)' }}>Current</div>
           <div style={{ fontFamily: 'var(--serif)', fontSize: 22, margin: '6px 0', color: 'var(--cream)' }}>{cur.title}</div>
-          <div className="small">From Sammie · {nice(cur.created_at, { day: 'numeric', month: 'long' })}</div>
+          <div className="small">From Sammie · {nice(cur.created_at, { day: 'numeric', month: 'long' })}{cur.ends_on ? ` · until ${nice(cur.ends_on, { day: 'numeric', month: 'long' })}` : ''}</div>
           {cur.notes && <p style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap' }}>{cur.notes}</p>}
           {cur.file_path && <button className="btn" style={{ background: 'var(--cream)', color: 'var(--chocolate)', marginTop: 14 }} onClick={() => open(cur)}>Open</button>}
         </div>
@@ -37,6 +39,7 @@ export default function ProtocolsPage() {
           ))}
         </div>
       )}
+      {view && <ProtocolViewer p={view} onClose={() => setView(null)} />}
     </>
   )
 }

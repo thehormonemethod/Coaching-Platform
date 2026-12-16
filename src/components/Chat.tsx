@@ -2,13 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { callFn, supabase, upload, signedUrl } from '../lib/supabase'
 import type { Message } from '../lib/types'
 import { time } from '../lib/dates'
+import { VoiceRecorder } from '../lib/recorder'
 import { Icon } from './ui'
 
-export default function Chat({ clientId, meId, placeholder = 'Write a message' }: { clientId: string; meId: string; placeholder?: string }) {
+const EMOJI = ['🤎', '😂', '🙌', '🔥', '😍']
+
+export default function Chat({ clientId, meId, placeholder = 'Write a message', compact = false }: { clientId: string; meId: string; placeholder?: string; compact?: boolean }) {
   const [msgs, setMsgs] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [picker, setPicker] = useState<string | null>(null)
+  const [recording, setRecording] = useState(false)
+  const [secs, setSecs] = useState(0)
+  const rec = useRef<VoiceRecorder | null>(null)
   const end = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
@@ -16,9 +23,10 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message' }
     let live = true
     supabase.from('messages').select('*').eq('client_id', clientId).order('created_at').limit(500)
       .then(({ data }) => { if (live) setMsgs((data as Message[]) ?? []) })
-    const ch = supabase.channel(`msgs-${clientId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `client_id=eq.${clientId}` },
-        (p) => setMsgs((m) => (m.some((x) => x.id === (p.new as Message).id) ? m : [...m, p.new as Message])))
+    const upsert = (m: Message) => setMsgs((all) => (all.some((x) => x.id === m.id) ? all.map((x) => (x.id === m.id ? m : x)) : [...all, m]))
+    const ch = supabase.channel(`msgs-${clientId}-${Math.random()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `client_id=eq.${clientId}` }, (p) => upsert(p.new as Message))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `client_id=eq.${clientId}` }, (p) => upsert(p.new as Message))
       .subscribe()
     return () => { live = false; supabase.removeChannel(ch) }
   }, [clientId])
@@ -27,54 +35,112 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message' }
     end.current?.scrollIntoView({ block: 'end' })
     const unread = msgs.filter((m) => m.sender_id !== meId && !m.read_at).map((m) => m.id)
     if (unread.length) supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread).then(() => {})
-  }, [msgs, meId])
+  }, [msgs.length, meId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function send(attachment?: File) {
-    const body = draft.trim()
-    if (!body && !attachment) return
+  useEffect(() => {
+    if (!recording) return
+    const t = setInterval(() => setSecs(Math.round((Date.now() - (rec.current?.startedAt ?? Date.now())) / 1000)), 500)
+    return () => clearInterval(t)
+  }, [recording])
+
+  async function post(fields: { body?: string; attachment?: File; kind?: Message['kind'] }) {
     setBusy(true); setErr('')
     try {
-      const attachment_path = attachment ? await upload('attachments', clientId, attachment) : null
-      const { data, error } = await supabase.from('messages').insert({ client_id: clientId, body, attachment_path }).select().single()
+      const attachment_path = fields.attachment ? await upload('attachments', clientId, fields.attachment) : null
+      const { data, error } = await supabase.from('messages').insert({ client_id: clientId, body: fields.body ?? '', attachment_path, kind: fields.kind ?? 'text' }).select().single()
       if (error) throw new Error(error.message)
       setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data as Message]))
-      setDraft('')
       callFn('notify', { message_id: data.id }).catch(() => {})
-    } catch (e) { setErr((e as Error).message) }
-    setBusy(false)
+      return true
+    } catch (e) { setErr((e as Error).message); return false } finally { setBusy(false) }
+  }
+
+  async function send() {
+    const body = draft.trim(); if (!body) return
+    if (await post({ body })) setDraft('')
+  }
+
+  async function startRec() {
+    try { rec.current = new VoiceRecorder(); await rec.current.start(); setSecs(0); setRecording(true) }
+    catch { setErr('Microphone access is off. Allow it in your browser or phone settings to send voice notes.') }
+  }
+  async function stopRec() {
+    setRecording(false)
+    const f = await rec.current?.stop(); rec.current = null
+    if (f && f.size > 0) await post({ attachment: f, kind: 'voice' })
+  }
+  function cancelRec() { rec.current?.cancel(); rec.current = null; setRecording(false) }
+
+  async function react(m: Message, e: string) {
+    setPicker(null)
+    const reactions = { ...m.reactions }
+    if (reactions[meId] === e) delete reactions[meId]; else reactions[meId] = e
+    setMsgs((all) => all.map((x) => (x.id === m.id ? { ...x, reactions } : x)))
+    await supabase.from('messages').update({ reactions }).eq('id', m.id)
   }
 
   return (
-    <div className="stack">
-      <div className="chat">
+    <div className="stack" style={compact ? { height: '100%', gap: 0 } : undefined}>
+      <div className="chat" style={compact ? { flex: 1, overflowY: 'auto', padding: 16 } : undefined}>
         {msgs.length === 0 && <div className="empty">No messages yet. Say hi 🤍</div>}
-        {msgs.map((m) => (
-          <div key={m.id} className={`bubble ${m.sender_id === meId ? 'me' : ''}`}>
-            {m.body}
-            {m.attachment_path && <Attachment path={m.attachment_path} />}
-            <div className="time">{time(m.created_at)}{m.sender_id === meId && m.read_at ? ' · Seen' : ''}</div>
-          </div>
-        ))}
+        {msgs.map((m) => {
+          const mine = m.sender_id === meId
+          const rx = Object.values(m.reactions ?? {})
+          return (
+            <div key={m.id} style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start', gap: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexDirection: mine ? 'row-reverse' : 'row', maxWidth: '100%' }}>
+                <div className={`bubble ${mine ? 'me' : ''}`}>
+                  {m.body}
+                  {m.attachment_path && <Attachment path={m.attachment_path} kind={m.kind} />}
+                </div>
+                <button className="iconbtn" style={{ width: 32, height: 32, color: 'var(--muted)' }} aria-label="React to this message" onClick={() => setPicker(picker === m.id ? null : m.id)}><Icon name="smile" size={18} /></button>
+              </div>
+              {picker === m.id && (
+                <div className="row" style={{ gap: 2, background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 99, padding: '2px 6px' }}>
+                  {EMOJI.map((e) => <button key={e} className="iconbtn" style={{ width: 36, height: 36, fontSize: 20 }} onClick={() => react(m, e)} aria-label={`React ${e}`}>{e}</button>)}
+                </div>
+              )}
+              <div className="row small muted" style={{ gap: 6 }}>
+                {rx.length > 0 && <span style={{ background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 99, padding: '0 8px', fontSize: 14 }}>{rx.join(' ')}</span>}
+                <span style={{ fontSize: 12 }}>{time(m.created_at)}{mine && m.read_at ? ' · Seen' : ''}</span>
+              </div>
+            </div>
+          )
+        })}
         <div ref={end} />
       </div>
-      {err && <div className="error">{err}</div>}
-      <form className="row" onSubmit={(e) => { e.preventDefault(); send() }}>
-        <button type="button" className="iconbtn" aria-label="Attach a photo or file" onClick={() => file.current?.click()}><Icon name="clip" /></button>
-        <input ref={file} type="file" className="hide" accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = '' }} />
-        <label className="hide" htmlFor={`m-${clientId}`}>Message</label>
-        <textarea id={`m-${clientId}`} rows={1} style={{ minHeight: 46 }} placeholder={placeholder} value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 700) { e.preventDefault(); send() } }} />
-        <button className="btn" disabled={busy} aria-label="Send"><Icon name="send" /></button>
-      </form>
+      {err && <div className="error" style={compact ? { padding: '0 16px' } : undefined}>{err}</div>}
+      <div style={compact ? { padding: 12, borderTop: '1px solid var(--rose)' } : undefined}>
+        {recording ? (
+          <div className="row" style={{ background: 'var(--petal)', borderRadius: 99, padding: '6px 6px 6px 16px' }}>
+            <span className="dot on" style={{ width: 10, height: 10 }} />
+            <span style={{ flex: 1, fontWeight: 600, color: 'var(--plum)' }}>Recording {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span>
+            <button className="btn ghost sm" onClick={cancelRec}>Cancel</button>
+            <button className="btn sm" onClick={stopRec}>Send</button>
+          </div>
+        ) : (
+          <form className="row" style={{ gap: 6 }} onSubmit={(e) => { e.preventDefault(); send() }}>
+            <button type="button" className="iconbtn" aria-label="Attach a photo or file" onClick={() => file.current?.click()}><Icon name="plus" /></button>
+            <input ref={file} type="file" className="hide" accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) post({ attachment: f, kind: 'file' }); e.target.value = '' }} />
+            <label className="hide" htmlFor={`m-${clientId}-${compact}`}>Message</label>
+            <textarea id={`m-${clientId}-${compact}`} rows={1} style={{ minHeight: 46, borderRadius: 24 }} placeholder={placeholder} value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 700) { e.preventDefault(); send() } }} />
+            {draft.trim()
+              ? <button className="btn" disabled={busy} aria-label="Send"><Icon name="send" /></button>
+              : <button type="button" className="iconbtn" aria-label="Record a voice note" onClick={startRec}><Icon name="mic" /></button>}
+          </form>
+        )}
+      </div>
     </div>
   )
 }
 
-function Attachment({ path }: { path: string }) {
+function Attachment({ path, kind }: { path: string; kind: Message['kind'] }) {
   const [url, setUrl] = useState('')
   useEffect(() => { signedUrl('attachments', path).then(setUrl) }, [path])
   if (!url) return null
+  if (kind === 'voice') return <audio controls src={url} style={{ display: 'block', maxWidth: 260, height: 40 }} />
   const isImg = /\.(png|jpe?g|gif|webp|heic)$/i.test(path)
   return isImg
     ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Attachment" style={{ display: 'block', maxWidth: '100%', borderRadius: 14, marginTop: 6 }} /></a>
