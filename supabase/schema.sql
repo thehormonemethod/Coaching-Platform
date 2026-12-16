@@ -288,3 +288,7 @@ create policy "upload own or coached files" on storage.objects for insert
 create policy "coach deletes files" on storage.objects for delete
   using (bucket_id in ('protocols', 'photos', 'attachments', 'avatars')
          and public.coaches(((storage.foldername(name))[1])::uuid));
+
+-- ---------------------------------------------------------------- let signed-in users reach the tables (the rules above still decide what they see)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
