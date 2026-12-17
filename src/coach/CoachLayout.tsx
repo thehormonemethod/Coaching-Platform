@@ -38,6 +38,7 @@ export default function CoachLayout() {
         <div className="brand">Sammie <em className="accent">Coaching</em><div className="small muted" style={{ fontFamily: 'var(--sans)', marginTop: 4 }}>Coach portal</div></div>
         {link('/', 'grid', 'Overview')}
         {link('/clients', 'users', 'Clients')}
+        {link('/workouts', 'dumbbell', 'Workouts')}
         {link('/checkins', 'check', 'Check-ins', counts.review)}
         {link('/messages', 'chat', 'Messages', counts.unread)}
         {link('/tasks', 'list', 'Tasks')}

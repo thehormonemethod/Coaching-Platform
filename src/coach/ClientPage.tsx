@@ -10,6 +10,7 @@ import { age, ago, isoDay, nice } from '../lib/dates'
 import { CLIENT_TAGS, METRICS } from '../lib/defaults'
 import { ProgressChart } from '../components/ProgressChart'
 import { ScheduleFields } from '../components/ScheduleFields'
+import ClientWorkouts from './ClientWorkouts'
 import { nextDueIso, scheduleLabel } from '../lib/schedule'
 import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
@@ -19,7 +20,7 @@ import TaskList, { AddTask } from './TaskList'
 import ProtocolViewer from '../components/ProtocolViewer'
 import { currentFocus, FocusList, previousFocus, STATUS, type FollowStatus } from '../components/Focus'
 
-const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['tasks', 'Tasks'], ['settings', 'Settings']]
+const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['workouts', 'Workouts'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['tasks', 'Tasks'], ['settings', 'Settings']]
 
 export default function ClientPage() {
   const { id, tab = '' } = useParams()
@@ -39,6 +40,7 @@ export default function ClientPage() {
       </nav>
       {tab === '' && <Overview c={client} />}
       {tab === 'checkins' && <Checkins c={client} />}
+      {tab === 'workouts' && <ClientWorkouts c={client} />}
       {tab === 'habits' && <Habits c={client} />}
       {tab === 'protocols' && <Protocols c={client} />}
       {tab === 'messages' && <Messages c={client} />}

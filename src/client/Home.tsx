@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import type { Habit, HabitLog, Metric } from '../lib/types'
 import { isoDay, nice } from '../lib/dates'
-import { Avatar, Empty, Loading } from '../components/ui'
+import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import { checkinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
 
@@ -15,13 +15,14 @@ export default function Home() {
   const p = profile!
   const today = isoDay()
   const { data, reload } = useLoad(async () => {
-    const [status, habits, logs, weights] = await Promise.all([
+    const [status, habits, logs, weights, wdays] = await Promise.all([
       checkinStatus(p),
       supabase.from('habits').select('*').eq('client_id', p.id).eq('active', true).order('sort'),
       supabase.from('habit_logs').select('*').eq('client_id', p.id).eq('day', today),
       supabase.from('metric_entries').select('*').eq('client_id', p.id).eq('metric', 'weight').order('measured_on', { ascending: false }).limit(8),
+      supabase.from('workout_days').select('id, done_at, workout:program_workouts(id, title, exercises)').eq('client_id', p.id).eq('on_date', today),
     ])
-    return { status, habits: (habits.data ?? []) as Habit[], weights: ((weights.data ?? []) as Metric[]).reverse(), logs: (logs.data ?? []) as HabitLog[] }
+    return { status, habits: (habits.data ?? []) as Habit[], weights: ((weights.data ?? []) as Metric[]).reverse(), logs: (logs.data ?? []) as HabitLog[], wdays: (wdays.data ?? []) as unknown as { id: string; done_at: string | null; workout: { id: string; title: string; exercises: unknown[] } | null }[] }
   })
   const [done, setDone] = useState<Record<string, boolean>>({})
   useEffect(() => { if (data) setDone(Object.fromEntries(data.logs.map((l) => [l.habit_id, l.done]))) }, [data])
@@ -60,6 +61,13 @@ export default function Home() {
           <Link to="/checkin" className="btn" style={{ background: '#fff', color: 'var(--plum)' }}>Start check-in</Link>
         </>}
       </div>
+
+      {data.wdays.filter((d) => d.workout).map((d) => (
+        <Link key={d.id} to={`/train/${d.workout!.id}?day=${d.id}`} className="card tight row" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <span style={{ width: 44, height: 44, borderRadius: 14, background: d.done_at ? 'var(--berry)' : 'var(--petal)', color: d.done_at ? '#fff' : 'var(--plum)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Icon name="dumbbell" /></span>
+          <span style={{ flex: 1 }}><p className="kicker">Today's workout</p><b>{d.workout!.title}</b>{d.done_at ? ' · done 🤎' : <span className="small muted"> · {d.workout!.exercises.length} exercises</span>}</span>
+        </Link>
+      ))}
 
       {lastReview && (
         <Link to={`/checkin?c=${lastReview.id}`} className="card tight" style={{ textDecoration: 'none', color: 'inherit' }}>

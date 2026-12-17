@@ -110,3 +110,5 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .modal-back { position: fixed; inset: 0; background: rgba(43, 33, 28, .35); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
 .modal { background: #fff; border-radius: var(--r); padding: 28px; width: min(560px, 100%); max-height: 90vh; overflow: auto; display: flex; flex-direction: column; gap: 16px; }
 .center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+
+@media (max-width: 760px) { .lib-grid { grid-template-columns: minmax(0, 1fr) !important; } }
