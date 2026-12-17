@@ -20,6 +20,12 @@ export interface Profile {
   checkin_every: number
   checkin_anchor: string | null
   timezone: string
+  track_food: boolean
+  kcal_target: number | null
+  protein_target: number | null
+  carbs_target: number | null
+  fat_target: number | null
+  fibre_target: number | null
   tags: string[]
   last_active_at: string | null
   created_at: string

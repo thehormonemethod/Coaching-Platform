@@ -24,6 +24,7 @@ export default function ClientLayout() {
       <div className="tabbar"><nav aria-label="Main">
         {tab('/', 'home', 'Home')}
         {tab('/train', 'dumbbell', 'Train')}
+        {tab('/food', 'leaf', 'Food')}
         {tab('/checkin', 'check', 'Check-in')}
         {tab('/protocols', 'doc', 'Protocols')}
         {tab('/chat', 'chat', 'Chat', unread)}

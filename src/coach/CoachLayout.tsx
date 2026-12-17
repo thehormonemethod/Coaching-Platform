@@ -39,6 +39,7 @@ export default function CoachLayout() {
         {link('/', 'grid', 'Overview')}
         {link('/clients', 'users', 'Clients')}
         {link('/workouts', 'dumbbell', 'Workouts')}
+        {link('/nutrition', 'leaf', 'Nutrition')}
         {link('/checkins', 'check', 'Check-ins', counts.review)}
         {link('/messages', 'chat', 'Messages', counts.unread)}
         {link('/tasks', 'list', 'Tasks')}

@@ -12,6 +12,7 @@ import Inbox from './coach/Inbox'
 import Tasks from './coach/Tasks'
 import Forms from './coach/Forms'
 import Workouts from './coach/Workouts'
+import Nutrition from './coach/Nutrition'
 import CoachSettings from './coach/CoachSettings'
 import ClientLayout from './client/ClientLayout'
 import Home from './client/Home'
@@ -20,6 +21,7 @@ import ProtocolsPage from './client/ProtocolsPage'
 import ChatPage from './client/ChatPage'
 import Me from './client/Me'
 import Train, { DoWorkout } from './client/Train'
+import Food from './client/Food'
 
 function Gate() {
   const { session, profile, loading } = useAuth()
@@ -40,6 +42,7 @@ function Gate() {
         <Route path="tasks" element={<Tasks />} />
         <Route path="forms" element={<Forms />} />
         <Route path="workouts" element={<Workouts />} />
+        <Route path="nutrition" element={<Nutrition />} />
         <Route path="settings" element={<CoachSettings />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Route>
@@ -51,6 +54,7 @@ function Gate() {
         <Route index element={<Home />} />
         <Route path="train" element={<Train />} />
         <Route path="train/:workoutId" element={<DoWorkout />} />
+        <Route path="food" element={<Food />} />
         <Route path="checkin" element={<CheckinPage />} />
         <Route path="protocols" element={<ProtocolsPage />} />
         <Route path="chat" element={<ChatPage />} />
