@@ -4,10 +4,11 @@ import { callFn, supabase, upload } from '../lib/supabase'
 import { VoiceRecorder } from '../lib/recorder'
 import { useSigned } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { fmtChange, metricSummary, useLoad } from '../lib/data'
+import { metricSummary, useLoad } from '../lib/data'
 import type { Checkin, CheckinForm, Habit, Note, Profile, Protocol, Task } from '../lib/types'
 import { age, ago, DAY_NAMES, nextDue, nice } from '../lib/dates'
 import { METRICS } from '../lib/defaults'
+import { ProgressChart } from '../components/ProgressChart'
 import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
 import HabitWeek from '../components/HabitWeek'
@@ -138,7 +139,7 @@ function Overview({ c }: { c: Profile }) {
 
       <div className="card">
         <div className="between" style={{ marginBottom: 8 }}><h2>Measurements</h2><Link to={`/clients/${c.id}/progress`} className="small">All progress</Link></div>
-        <MetricRows metrics={data.metrics} />
+        <ProgressChart metrics={data.metrics} />
       </div>
 
       <div className="card stack">
@@ -161,25 +162,6 @@ function Overview({ c }: { c: Profile }) {
         {data.proto ? <ProtocolRow p={data.proto} current /> : <Empty>No protocol uploaded yet</Empty>}
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => nav(`/clients/${c.id}/protocols`)}>All protocols</button>
       </div>
-    </div>
-  )
-}
-
-function MetricRows({ metrics }: { metrics: Awaited<ReturnType<typeof metricSummary>> }) {
-  const keys = METRICS.filter((m) => metrics[m.key])
-  if (!keys.length) return <Empty>No measurements yet. They fill in from check-ins.</Empty>
-  return (
-    <div className="list">
-      {keys.map((m) => {
-        const s = metrics[m.key]
-        return (
-          <div key={m.key} className="row" style={{ padding: '12px 0' }}>
-            <span style={{ flex: 1 }}>{m.label}</span>
-            <b>{Number(s.last.value)} {m.unit}</b>
-            <span style={{ width: 90, textAlign: 'right', color: 'var(--plum)', fontWeight: 600 }}>{s.all.length > 1 ? fmtChange(Number(s.first.value), Number(s.last.value), m.unit) : ''}</span>
-          </div>
-        )
-      })}
     </div>
   )
 }
@@ -426,18 +408,7 @@ function Progress({ c }: { c: Profile }) {
   if (!data) return <Loading />
   return (
     <div className="grid">
-      <div className="card"><h2 style={{ marginBottom: 8 }}>Summary</h2><MetricRows metrics={data} /></div>
-      {METRICS.filter((m) => data[m.key]?.all.length > 1).map((m) => {
-        const all = data[m.key].all.slice(-12)
-        const vals = all.map((x) => Number(x.value)); const lo = Math.min(...vals), hi = Math.max(...vals)
-        return (
-          <div key={m.key} className="card">
-            <div className="between"><h2>{m.label}</h2><b style={{ color: 'var(--plum)' }}>{vals[vals.length - 1]} {m.unit}</b></div>
-            <div className="bars" style={{ margin: '16px 0 6px' }}>{all.map((x, i) => <span key={x.id} className={i === all.length - 1 ? 'last' : ''} style={{ height: `${hi === lo ? 60 : 20 + (80 * (Number(x.value) - lo)) / (hi - lo)}%` }} title={`${nice(x.measured_on)}: ${x.value} ${m.unit}`} />)}</div>
-            <div className="between small muted"><span>{nice(all[0].measured_on)}</span><span>{nice(all[all.length - 1].measured_on)}</span></div>
-          </div>
-        )
-      })}
+      <div className="card" style={{ gridColumn: '1 / -1' }}><h2 style={{ marginBottom: 12 }}>Progress</h2><ProgressChart metrics={data} /></div>
       <form className="card stack" onSubmit={add}>
         <h2>Add a measurement</h2>
         <div className="row" style={{ flexWrap: 'wrap' }}>

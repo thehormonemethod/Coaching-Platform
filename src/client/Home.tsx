@@ -1,3 +1,4 @@
+import { LineChart } from '../components/ProgressChart'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -40,7 +41,7 @@ export default function Home() {
   const first = p.full_name.split(' ')[0] || 'lovely'
   const { status } = data
   const ws = data.weights
-  const vals = ws.map((x) => Number(x.value)); const lo = Math.min(...vals), hi = Math.max(...vals)
+  const vals = ws.map((x) => Number(x.value))
   const lastReview = status.all.find((c) => c.review && c.reviewed_at && Date.now() - new Date(c.reviewed_at).getTime() < 7 * 86400000)
   return (
     <>
@@ -91,10 +92,7 @@ export default function Home() {
 
       <div className="card tight">
         <div className="between"><h2>Weight</h2>{vals.length > 0 && <b style={{ color: 'var(--plum)' }}>{vals[vals.length - 1]} kg</b>}</div>
-        {vals.length > 1 && <>
-          <div className="bars" style={{ margin: '16px 0 6px' }}>{ws.map((x, i) => <span key={x.id} className={i === ws.length - 1 ? 'last' : ''} style={{ height: `${hi === lo ? 60 : 20 + (80 * (Number(x.value) - lo)) / (hi - lo)}%` }} />)}</div>
-          <div className="between small muted"><span>{nice(ws[0].measured_on)}</span><span>{nice(ws[ws.length - 1].measured_on)}</span></div>
-        </>}
+        {ws.length > 0 && <div style={{ marginTop: 8 }}><LineChart points={ws} unit="kg" height={150} /></div>}
         <form className="row" style={{ marginTop: 14 }} onSubmit={logWeight}>
           <label className="hide" htmlFor="w">Today's weight in kilos</label>
           <input id="w" inputMode="decimal" placeholder="Today's weight (kg)" value={w} onChange={(e) => setW(e.target.value)} />

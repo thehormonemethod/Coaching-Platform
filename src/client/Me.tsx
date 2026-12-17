@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase, upload } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { fmtChange, metricSummary, useLoad } from '../lib/data'
-import { METRICS } from '../lib/defaults'
+import { metricSummary, useLoad } from '../lib/data'
+import { ProgressChart } from '../components/ProgressChart'
 import { enablePush, isInstalled, isIos, pushEnabled } from '../lib/push'
 import { Avatar } from '../components/ui'
 
@@ -30,16 +30,7 @@ export default function Me() {
 
       <div className="card tight">
         <h2 style={{ marginBottom: 6 }}>Your progress</h2>
-        {metrics && METRICS.filter((m) => metrics[m.key]).map((m) => {
-          const s = metrics[m.key]
-          return (
-            <div key={m.key} className="row" style={{ padding: '10px 0', borderTop: '1px solid var(--rose)' }}>
-              <span style={{ flex: 1 }}>{m.label}</span><b>{Number(s.last.value)} {m.unit}</b>
-              <span style={{ width: 80, textAlign: 'right', color: 'var(--plum)', fontWeight: 600 }}>{s.all.length > 1 ? fmtChange(Number(s.first.value), Number(s.last.value), m.unit) : ''}</span>
-            </div>
-          )
-        })}
-        {metrics && Object.keys(metrics).length === 0 && <div className="small muted">Your numbers show up here after your first check-in.</div>}
+        {metrics && <ProgressChart metrics={metrics} empty="Your numbers show up here after your first check-in." />}
       </div>
 
       <div className="card tight stack">
