@@ -17,6 +17,8 @@ export interface Profile {
   end_date: string | null
   checkin_form_id: string | null
   checkin_day: number
+  checkin_every: number
+  checkin_anchor: string | null
   timezone: string
   tags: string[]
   last_active_at: string | null

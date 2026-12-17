@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import type { Habit, HabitLog, Metric } from '../lib/types'
-import { DAY_NAMES, isoDay, nice } from '../lib/dates'
+import { isoDay, nice } from '../lib/dates'
 import { Avatar, Empty, Loading } from '../components/ui'
 import { checkinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
@@ -53,9 +53,9 @@ export default function Home() {
       <div className="hero">
         {status.done ? <>
           <div style={{ fontWeight: 600, fontSize: 17 }}>Check-in sent 🤎</div>
-          <div className="sub">Next one is due {DAY_NAMES[p.checkin_day]}. Sammie will review this one soon.</div>
+          <div className="sub">Next one is due {status.nextLabel}. Sammie will review this one soon.</div>
         </> : <>
-          <div style={{ fontWeight: 600, fontSize: 17 }}>{status.dueToday ? 'Your check-in is due today' : `Your check-in is due ${DAY_NAMES[p.checkin_day]}`}</div>
+          <div style={{ fontWeight: 600, fontSize: 17 }}>{status.dueToday ? 'Your check-in is due today' : `Your check-in is due ${status.dueLabel}`}</div>
           <div className="sub">Takes about 5 minutes.</div>
           <Link to="/checkin" className="btn" style={{ background: '#fff', color: 'var(--plum)' }}>Start check-in</Link>
         </>}
@@ -74,7 +74,7 @@ export default function Home() {
         if (!f || f.next) return null
         return (
           <div className="card tight" style={{ border: '1.5px solid var(--pink)' }}>
-            <p className="kicker">Your focus until {DAY_NAMES[p.checkin_day]}</p>
+            <p className="kicker">Your focus until {status.dueLabel}</p>
             <FocusList items={f.set.focus} />
           </div>
         )

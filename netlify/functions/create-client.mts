@@ -23,6 +23,8 @@ export default async (req: Request) => {
     role: 'client', coach_id: me.id, full_name,
     plan_name: b.plan_name || null,
     checkin_day: Number.isInteger(b.checkin_day) ? b.checkin_day : 0,
+    checkin_every: [1, 2, 4].includes(b.checkin_every) ? b.checkin_every : 1,
+    checkin_anchor: /^\d{4}-\d{2}-\d{2}$/.test(b.checkin_anchor ?? '') ? b.checkin_anchor : null,
     checkin_form_id: form?.id ?? null,
   }).eq('id', data.user.id)
   return json({ id: data.user.id })

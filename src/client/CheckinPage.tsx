@@ -4,7 +4,7 @@ import { callFn, supabase, upload } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import type { CheckinForm, Question } from '../lib/types'
-import { DAY_NAMES, isoDay, nice } from '../lib/dates'
+import { isoDay, nice } from '../lib/dates'
 import { DEFAULT_QUESTIONS } from '../lib/defaults'
 import { Loading } from '../components/ui'
 import CheckinAnswers from '../components/CheckinAnswers'
@@ -83,7 +83,7 @@ export default function CheckinPage() {
       ) : (
         <div className="stack" style={{ alignItems: 'center', textAlign: 'center', padding: '32px 0 8px' }}>
           <div style={{ fontFamily: 'var(--serif)', fontSize: 34, color: 'var(--plum)' }}>Done, <em className="accent">legend</em></div>
-          <p style={{ margin: 0, maxWidth: 300 }}>This week's check-in is with Sammie. Your next one is due {DAY_NAMES[p.checkin_day]}.</p>
+          <p style={{ margin: 0, maxWidth: 300 }}>Your check-in is with Sammie. Your next one is due {data.status.nextLabel}.</p>
           <div className="hand">proud of you 🤎</div>
           <button className="btn ghost sm" onClick={() => setAgain(true)}>Send another one</button>
         </div>

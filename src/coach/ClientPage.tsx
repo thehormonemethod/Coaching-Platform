@@ -6,9 +6,11 @@ import { useSigned } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { metricSummary, useLoad } from '../lib/data'
 import type { Checkin, CheckinForm, Habit, Note, Profile, Protocol, Task } from '../lib/types'
-import { age, ago, DAY_NAMES, nextDue, nice } from '../lib/dates'
+import { age, ago, isoDay, nice } from '../lib/dates'
 import { METRICS } from '../lib/defaults'
 import { ProgressChart } from '../components/ProgressChart'
+import { ScheduleFields } from '../components/ScheduleFields'
+import { nextDueIso, scheduleLabel } from '../lib/schedule'
 import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
 import HabitWeek from '../components/HabitWeek'
@@ -105,7 +107,7 @@ function Overview({ c }: { c: Profile }) {
       <div className="card" style={{ border: '1.5px solid var(--pink)' }}>
         <div className="between" style={{ marginBottom: 6 }}>
           <h2>Focus until next check-in</h2>
-          {focus && <span className="small muted">Set {nice(focus.set.reviewed_at)} · due {DAY_NAMES[c.checkin_day]}</span>}
+          {focus && <span className="small muted">Set {nice(focus.set.reviewed_at)} · due {nice(nextDueIso(c, isoDay()))}</span>}
         </div>
         {focus ? <FocusList items={focus.set.focus} statuses={focus.next?.focus_followup ?? {}} />
           : <Empty>No focus set yet. Add one when you review a check-in.</Empty>}
@@ -143,10 +145,11 @@ function Overview({ c }: { c: Profile }) {
       </div>
 
       <div className="card stack">
-        <div className="between"><h2>Weekly check-in</h2></div>
+        <div className="between"><h2>Check-in schedule</h2><Link to={`/clients/${c.id}/settings`} className="small">Change</Link></div>
         <div className="soft" style={{ background: 'var(--petal)' }}>
-          <div style={{ fontWeight: 600 }}>Next due {DAY_NAMES[c.checkin_day]} {nice(nextDue(c.checkin_day).toISOString())}</div>
-          <div className="small">A reminder goes to her phone the day before and on the morning it's due.</div>
+          <div style={{ fontWeight: 600 }}>Next due {nice(nextDueIso(c, isoDay()), { weekday: 'long', day: 'numeric', month: 'short' })}</div>
+          <div className="small">{scheduleLabel(c)}</div>
+          <div className="small muted">Reminders go out the evening before and the morning it's due.</div>
         </div>
         {data.last ? <div className="small">Last sent {ago(data.last.submitted_at).toLowerCase()} · {data.last.reviewed_at ? 'reviewed' : <b style={{ color: 'var(--berry)' }}>waiting for your review</b>}</div> : <div className="small muted">No check-ins yet</div>}
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => nav(`/clients/${c.id}/checkins`)}>Open check-ins</button>
@@ -213,7 +216,7 @@ function Checkins({ c }: { c: Profile }) {
   }
 
   if (!data) return <Loading />
-  if (!data.length) return <div className="card"><Empty>No check-ins yet. {first} is due {DAY_NAMES[c.checkin_day]}.</Empty></div>
+  if (!data.length) return <div className="card"><Empty>No check-ins yet. {first} is due {nice(nextDueIso(c, isoDay()), { weekday: 'long', day: 'numeric', month: 'short' })}.</Empty></div>
   return (
     <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', alignItems: 'start' }}>
       <div className="card">
@@ -448,7 +451,7 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
     const { error } = await supabase.from('profiles').update({
       full_name: f.full_name, phone: f.phone || null, sex: f.sex || null, birth_date: f.birth_date || null,
       height_cm: f.height_cm || null, status: f.status, plan_name: f.plan_name || null, start_date: f.start_date || null,
-      end_date: f.end_date || null, checkin_form_id: f.checkin_form_id || null, checkin_day: Number(f.checkin_day),
+      end_date: f.end_date || null, checkin_form_id: f.checkin_form_id || null, checkin_day: Number(f.checkin_day), checkin_every: f.checkin_every || 1, checkin_anchor: f.checkin_anchor || null,
       timezone: f.timezone, tags: f.tagText.split(',').map((t) => t.trim()).filter(Boolean),
     }).eq('id', c.id)
     setMsg(error ? error.message : 'Saved'); if (!error) onSaved()
@@ -479,7 +482,7 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
         {field('Tags (comma separated)', 'tagText')}
         <h2 style={{ marginTop: 8 }}>Check-ins</h2>
         <label className="field">Form<select value={f.checkin_form_id ?? ''} onChange={(e) => set('checkin_form_id', e.target.value)}><option value="">Default form</option>{forms.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-        <label className="field">Due every<select value={f.checkin_day} onChange={(e) => set('checkin_day', e.target.value)}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
+        <ScheduleFields value={f} onChange={(sch) => setF({ ...f, ...sch })} />
         {field('Time zone', 'timezone')}
         <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
         {msg && <div style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</div>}

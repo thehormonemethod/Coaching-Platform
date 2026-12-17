@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { callFn, supabase } from '../lib/supabase'
+import { missedSince } from '../lib/schedule'
 import { useAuth } from '../lib/auth'
 import { currentProtocols, daysUntil, getClients, lastCheckins, useLoad, weightChanges } from '../lib/data'
 import { Icon } from '../components/ui'
@@ -14,6 +15,7 @@ import TaskList from './TaskList'
 export default function CoachHome() {
   const { profile } = useAuth()
   const [adding, setAdding] = useState(false)
+  const [nudged, setNudged] = useState<string[]>([])
   const { data, reload } = useLoad(async () => {
     const [clients, last, weights, pending, unread, tasks, protos] = await Promise.all([
       getClients(), lastCheckins(), weightChanges(),
@@ -35,6 +37,18 @@ export default function CoachHome() {
     if (p?.ends_on) ending.push({ key: 'p' + p.id, client: c, what: `Protocol ends ${nice(p.ends_on)}`, days: daysUntil(p.ends_on), icon: 'doc', to: `/clients/${c.id}/protocols` })
     if (c.end_date) ending.push({ key: 'c' + c.id, client: c, what: `Coaching ends ${nice(c.end_date)}`, days: daysUntil(c.end_date), icon: 'leaf', to: `/clients/${c.id}/settings` })
   }
+  const today = isoDay()
+  const missed = active.flatMap((c) => {
+    const last = data.last[c.id]
+    const m = missedSince(c, today, last ? [isoDay(new Date(last.submitted_at))] : [], c.start_date ?? isoDay(new Date(c.created_at)))
+    return m ? [{ client: c, ...m }] : []
+  }).sort((a, b) => b.days - a.days)
+  async function nudge(c: Profile) {
+    const first = c.full_name.split(' ')[0]
+    const { data: msg } = await supabase.from('messages').insert({ client_id: c.id, body: `Hey ${first}, just checking in 🤎 Your check-in is waiting for you whenever you're ready.`, kind: 'text' }).select().single()
+    if (msg) callFn('notify', { message_id: msg.id }).catch(() => {})
+    setNudged((n) => [...n, c.id])
+  }
   const soon = ending.filter((e) => e.days <= 14 && e.days >= -7).sort((a, b) => a.days - b.days)
 
   return (
@@ -50,6 +64,7 @@ export default function CoachHome() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 16 }}>
         <Link to="/clients" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Active clients</p><div className="stat">{active.length}</div></Link>
         <Link to="/checkins" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Check-ins to review</p><div className="stat">{data.pending.length}</div></Link>
+        <a href="#missed" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Missed check-ins</p><div className="stat">{missed.length}</div></a>
         <div className="card"><p className="kicker">Ending in 14 days</p><div className="stat">{soon.filter((e) => e.days >= 0).length}</div></div>
         <Link to="/tasks" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Tasks due</p><div className="stat">{data.tasks.length}</div></Link>
       </div>
@@ -63,6 +78,15 @@ export default function CoachHome() {
               <span style={{ flex: 1 }}><b>{byId[c.client_id]?.full_name ?? 'Client'}</b><br /><span className="small muted">Sent {ago(c.submitted_at).toLowerCase()}</span></span>
               <span style={{ color: 'var(--berry)', fontWeight: 600 }}>Review</span>
             </Link>
+          ))}
+        </div>
+        <div className="card" id="missed">
+          <div className="between" style={{ marginBottom: 8 }}><h2>Missed check-ins</h2><span className="small muted">Past their due day</span></div>
+          {missed.length === 0 ? <Empty>Everyone's on track 🤎</Empty> : missed.map((m) => (
+            <div key={m.client.id} className="item">
+              <Link to={`/clients/${m.client.id}`} style={{ flex: 1, minWidth: 0, color: 'inherit', textDecoration: 'none' }}><b>{m.client.full_name}</b><br /><span className="small muted">Due {nice(m.due + 'T12:00:00', { weekday: 'short', day: 'numeric', month: 'short' })} · {m.days} day{m.days === 1 ? '' : 's'} ago</span></Link>
+              {nudged.includes(m.client.id) ? <span className="small muted">Nudged</span> : <button className="btn quiet sm" onClick={() => nudge(m.client)}>Nudge</button>}
+            </div>
           ))}
         </div>
         <div className="card">
