@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'Sammie Coaching',
         short_name: 'Sammie',
         description: 'Your coaching space with Sammie',
-        theme_color: '#FCF2F5',
-        background_color: '#FCF2F5',
+        theme_color: '#F4F1EE',
+        background_color: '#F4F1EE',
         display: 'standalone',
         start_url: '/',
         icons: [

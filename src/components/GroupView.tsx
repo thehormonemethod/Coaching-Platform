@@ -11,7 +11,7 @@ interface Challenge { id: string; group_id: string; title: string; description: 
 interface Tick { challenge_id: string; client_id: string; day: string }
 type Person = { id: string; full_name: string; avatar_path: string | null }
 
-export const GROUP_COLOURS: Record<string, string> = { plum: 'var(--plum)', chocolate: 'var(--chocolate)', pink: 'var(--pink)', camel: 'var(--camel)' }
+export const GROUP_COLOURS: Record<string, string> = { plum: 'var(--plum)', chocolate: 'var(--berry)', pink: 'var(--pink)', camel: 'var(--camel)' }
 
 /** One group: feed, chat and challenge. Used by the coach and by clients. */
 export function GroupView({ g, meId, isCoach, compact }: { g: Group; meId: string; isCoach: boolean; compact?: boolean }) {
@@ -134,7 +134,7 @@ function GroupChat({ g, meId, people, compact }: { g: Group; meId: string; peopl
         })}
         <div ref={end} />
       </div>
-      <form className="row" onSubmit={send} style={compact ? { position: 'sticky', bottom: 96, background: '#FDF8F9', padding: '8px 0' } : undefined}>
+      <form className="row" onSubmit={send} style={compact ? { position: 'sticky', bottom: 96, background: '#F7F5F2', padding: '8px 0' } : undefined}>
         <input aria-label="Message the group" placeholder={`Message ${g.name}`} value={draft} onChange={(e) => setDraft(e.target.value)} />
         <button className="iconbtn" aria-label="Send" style={{ background: 'var(--berry)', color: '#fff', flex: 'none' }}><Icon name="send" size={18} /></button>
       </form>
@@ -190,7 +190,7 @@ function Challenges({ g, meId, isCoach, people }: { g: Group; meId: string; isCo
   const live = current.start_date <= today && current.end_date >= today
   return (
     <div className="stack" style={{ gap: 12 }}>
-      <div style={{ background: GROUP_COLOURS[g.colour] ?? 'var(--plum)', color: '#fff', borderRadius: 'var(--r)', padding: 18 }} className="stack">
+      <div style={{ background: GROUP_COLOURS[g.colour] ?? 'var(--plum)', color: g.colour === 'pink' || g.colour === 'camel' ? 'var(--espresso)' : '#fff', borderRadius: 'var(--r)', padding: 18 }} className="stack">
         <div className="between"><span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.2em', textTransform: 'uppercase', opacity: .9 }}>{live ? `Day ${dayNo} of ${totalDays}` : current.start_date > today ? `Starts ${nice(current.start_date + 'T12:00:00')}` : 'Finished'}</span>{isCoach && <button className="iconbtn" aria-label="Delete challenge" style={{ color: '#fff' }} onClick={() => del(current)}><Icon name="trash" size={18} /></button>}</div>
         <div style={{ fontFamily: 'var(--serif)', fontSize: 24 }}>{current.title}</div>
         {current.description && <div style={{ whiteSpace: 'pre-wrap' }}>{current.description}</div>}

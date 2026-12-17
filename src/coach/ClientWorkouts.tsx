@@ -83,7 +83,7 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
               const isToday = date === today
               return (
                 <div key={date} onDragOver={(e) => { if (drag) e.preventDefault() }} onDrop={() => drag && moveTo(drag, date)}
-                  style={{ minHeight: 96, borderRadius: 12, padding: 6, background: drag ? 'var(--blush)' : date < today ? '#FDFAFB' : '#fff', border: `1px ${drag ? 'dashed var(--pink)' : 'solid var(--line)'}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  style={{ minHeight: 96, borderRadius: 12, padding: 6, background: drag ? 'var(--blush)' : date < today ? '#F7F5F2' : '#fff', border: `1px ${drag ? 'dashed var(--pink)' : 'solid var(--line)'}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <div className="between" style={{ gap: 2 }}>
                     <span className="small" style={{ fontWeight: isToday ? 700 : 500, color: isToday ? '#fff' : 'var(--muted)', background: isToday ? 'var(--berry)' : 'transparent', borderRadius: 99, padding: '0 7px' }}>{Number(date.slice(8))}</span>
                     {current && <button className="iconbtn" style={{ width: 24, height: 24 }} aria-label={`Add a workout on ${date}`} onClick={() => setAdding(adding === date ? '' : date)}><Icon name="plus" size={14} /></button>}

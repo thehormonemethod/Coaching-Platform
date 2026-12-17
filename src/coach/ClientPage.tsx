@@ -66,7 +66,7 @@ function ChatDock({ c }: { c: Profile }) {
     </button>
   )
   return (
-    <div role="dialog" aria-label={`Chat with ${first}`} style={{ position: 'fixed', right: 24, bottom: 24, width: 'min(400px, calc(100vw - 48px))', height: 'min(640px, calc(100vh - 48px))', background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 'var(--r)', display: 'flex', flexDirection: 'column', zIndex: 15, overflow: 'hidden', boxShadow: '0 12px 40px rgba(43,33,28,.12)' }}>
+    <div role="dialog" aria-label={`Chat with ${first}`} style={{ position: 'fixed', right: 24, bottom: 24, width: 'min(400px, calc(100vw - 48px))', height: 'min(640px, calc(100vh - 48px))', background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 'var(--r)', display: 'flex', flexDirection: 'column', zIndex: 15, overflow: 'hidden', boxShadow: '0 12px 40px rgba(26,34,50,.12)' }}>
       <div className="row" style={{ padding: '12px 14px', borderBottom: '1px solid var(--rose)' }}>
         <Avatar name={c.full_name} path={c.avatar_path} />
         <span style={{ flex: 1, fontFamily: 'var(--serif)', fontSize: 20 }}>{first}</span>

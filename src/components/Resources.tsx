@@ -27,7 +27,7 @@ export function ResourceCard({ r, onOpen, wide }: { r: Resource; onOpen: () => v
     <button onClick={onOpen} className="card" style={{ padding: 0, overflow: 'hidden', textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', display: 'flex', flexDirection: 'column', ...(wide ? { flex: '0 0 72%', scrollSnapAlign: 'start' } : {}) }}>
       <span style={{ position: 'relative', display: 'block', aspectRatio: '16 / 9', background: yt ? `center / cover url(https://i.ytimg.com/vi/${yt}/hqdefault.jpg)` : bg, color: ink }}>
         <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: yt ? '#fff' : ink }}><Icon name={r.kind === 'pdf' ? 'doc' : r.kind === 'link' ? 'expand' : 'play'} size={34} /></span>
-        {r.duration && <span style={{ position: 'absolute', right: 8, bottom: 8, background: 'rgba(43,33,28,.75)', color: '#fff', fontSize: 12, fontWeight: 600, borderRadius: 6, padding: '1px 6px' }}>{r.duration}</span>}
+        {r.duration && <span style={{ position: 'absolute', right: 8, bottom: 8, background: 'rgba(26,34,50,.75)', color: '#fff', fontSize: 12, fontWeight: 600, borderRadius: 6, padding: '1px 6px' }}>{r.duration}</span>}
       </span>
       <span style={{ padding: '10px 12px 12px', display: 'block' }}>
         <span style={{ display: 'block', fontSize: 11, fontWeight: 700, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--berry)' }}>{r.category}</span>
