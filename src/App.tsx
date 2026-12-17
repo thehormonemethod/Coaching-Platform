@@ -13,6 +13,8 @@ import Tasks from './coach/Tasks'
 import Forms from './coach/Forms'
 import Workouts from './coach/Workouts'
 import Nutrition from './coach/Nutrition'
+import GroupPage from './coach/Groups'
+import ResourcesPage from './coach/ResourcesPage'
 import CoachSettings from './coach/CoachSettings'
 import ClientLayout from './client/ClientLayout'
 import Home from './client/Home'
@@ -43,6 +45,8 @@ function Gate() {
         <Route path="forms" element={<Forms />} />
         <Route path="workouts" element={<Workouts />} />
         <Route path="nutrition" element={<Nutrition />} />
+        <Route path="resources" element={<ResourcesPage />} />
+        <Route path="groups/:id" element={<GroupPage />} />
         <Route path="settings" element={<CoachSettings />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Route>

@@ -125,10 +125,10 @@ export function ProgramEditor({ programId, onChanged, onAssign, clientCopy }: { 
                   <button className="iconbtn" aria-label="Remove exercise" onClick={() => upW(open, { exercises: w.exercises.filter((_, j) => j !== k) })}><Icon name="x" size={18} /></button>
                 </div>
                 <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-                  <input aria-label="Sets" placeholder="Sets" value={e.sets} onChange={(ev) => upEx(open, k, { sets: ev.target.value })} style={{ flex: '0 1 90px' }} />
-                  <input aria-label="Reps" placeholder="Reps, e.g. 8-10" value={e.reps} onChange={(ev) => upEx(open, k, { reps: ev.target.value })} style={{ flex: '0 1 140px' }} />
-                  <input aria-label="Rest" placeholder="Rest, e.g. 90s" value={e.rest ?? ''} onChange={(ev) => upEx(open, k, { rest: ev.target.value })} style={{ flex: '0 1 120px' }} />
-                  <input aria-label="YouTube demo link" placeholder="YouTube demo link" value={e.video ?? ''} onChange={(ev) => upEx(open, k, { video: ev.target.value })} style={{ flex: '1 1 220px' }} />
+                  <label className="field small" style={{ flex: '0 1 80px' }}>Sets<input value={e.sets} onChange={(ev) => upEx(open, k, { sets: ev.target.value })} /></label>
+                  <label className="field small" style={{ flex: '0 1 110px' }}>Reps<input placeholder="e.g. 8-10" value={e.reps} onChange={(ev) => upEx(open, k, { reps: ev.target.value })} /></label>
+                  <label className="field small" style={{ flex: '0 1 100px' }}>Rest<input placeholder="e.g. 90s" value={e.rest ?? ''} onChange={(ev) => upEx(open, k, { rest: ev.target.value })} /></label>
+                  <label className="field small" style={{ flex: '1 1 220px' }}>YouTube demo<input placeholder="Paste a YouTube link" value={e.video ?? ''} onChange={(ev) => upEx(open, k, { video: ev.target.value })} /></label>
                 </div>
                 {e.video && !youtubeId(e.video) && <div className="small" style={{ color: 'var(--plum)' }}>That doesn't look like a YouTube link, but it will still open as a link.</div>}
                 <input aria-label="Exercise notes" placeholder="Coaching cue (optional)" value={e.notes ?? ''} onChange={(ev) => upEx(open, k, { notes: ev.target.value })} />

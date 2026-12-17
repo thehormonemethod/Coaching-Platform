@@ -7,10 +7,10 @@ type Series = Record<string, { all: Point[] }>
 
 const short = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })
 
-export function LineChart({ points, unit, height = 170 }: { points: Point[]; unit: string; height?: number }) {
+export function LineChart({ points, unit, height = 170, width = 600 }: { points: Point[]; unit: string; height?: number; width?: number }) {
   const pts = points.slice(-12)
   if (pts.length < 2) return <div className="small muted" style={{ padding: '12px 0' }}>{pts.length ? `${Number(pts[0].value)} ${unit} so far. The graph starts after the next entry.` : 'No entries yet.'}</div>
-  const W = 600, H = height, padX = 26, top = 24, bottom = 26
+  const W = width, H = height, padX = 26, top = 24, bottom = 26
   const vals = pts.map((p) => Number(p.value))
   let lo = Math.min(...vals), hi = Math.max(...vals)
   if (hi === lo) { lo -= 1; hi += 1 }
@@ -38,7 +38,7 @@ export function LineChart({ points, unit, height = 170 }: { points: Point[]; uni
   )
 }
 
-export function ProgressChart({ metrics, empty = 'No measurements yet. They fill in from check-ins.' }: { metrics: Series; empty?: string }) {
+export function ProgressChart({ metrics, empty = 'No measurements yet. They fill in from check-ins.', compact }: { metrics: Series; empty?: string; compact?: boolean }) {
   const keys = METRICS.filter((m) => metrics[m.key]?.all.length)
   const [sel, setSel] = useState('')
   if (!keys.length) return <div className="empty">{empty}</div>
@@ -54,7 +54,7 @@ export function ProgressChart({ metrics, empty = 'No measurements yet. They fill
         <span style={{ fontFamily: 'var(--serif)', fontSize: 30, color: 'var(--plum)', lineHeight: 1 }}>{lastV}<span style={{ fontSize: 16 }}> {m.unit}</span></span>
         {all.length > 1 && <span className="small" style={{ color: 'var(--berry)', fontWeight: 600 }}>{fmtChange(first, lastV, m.unit)} since {short(all[0].measured_on)}</span>}
       </div>
-      <LineChart points={all} unit={m.unit} />
+      <LineChart points={all} unit={m.unit} {...(compact ? { width: 340, height: 160 } : {})} />
     </div>
   )
 }

@@ -100,7 +100,7 @@ export default function Home() {
 
       <div className="card tight">
         <div className="between"><h2>Weight</h2>{vals.length > 0 && <b style={{ color: 'var(--plum)' }}>{vals[vals.length - 1]} kg</b>}</div>
-        {ws.length > 0 && <div style={{ marginTop: 8 }}><LineChart points={ws} unit="kg" height={150} /></div>}
+        {ws.length > 0 && <div style={{ marginTop: 8 }}><LineChart points={ws} unit="kg" height={150} width={340} /></div>}
         <form className="row" style={{ marginTop: 14 }} onSubmit={logWeight}>
           <label className="hide" htmlFor="w">Today's weight in kilos</label>
           <input id="w" inputMode="decimal" placeholder="Today's weight (kg)" value={w} onChange={(e) => setW(e.target.value)} />

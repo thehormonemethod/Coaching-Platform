@@ -30,7 +30,7 @@ export default function Me() {
 
       <div className="card tight">
         <h2 style={{ marginBottom: 6 }}>Your progress</h2>
-        {metrics && <ProgressChart metrics={metrics} empty="Your numbers show up here after your first check-in." />}
+        {metrics && <ProgressChart compact metrics={metrics} empty="Your numbers show up here after your first check-in." />}
       </div>
 
       <div className="card tight stack">

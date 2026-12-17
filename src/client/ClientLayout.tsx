@@ -26,7 +26,7 @@ export default function ClientLayout() {
         {tab('/train', 'dumbbell', 'Train')}
         {tab('/food', 'leaf', 'Food')}
         {tab('/checkin', 'check', 'Check-in')}
-        {tab('/protocols', 'doc', 'Protocols')}
+        {tab('/protocols', 'doc', 'Library')}
         {tab('/chat', 'chat', 'Chat', unread)}
       </nav></div>
     </div>

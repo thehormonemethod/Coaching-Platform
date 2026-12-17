@@ -119,7 +119,7 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
           <h2 style={{ marginBottom: 8 }}>All of {first}'s programs</h2>
           {data.programs.map((p) => (
             <div key={p.id} className="item">
-              <span style={{ flex: 1 }}><b>{p.title}</b><br /><span className="small muted">{p.location} · {p.weeks} weeks · from {nice(p.start_date + 'T12:00:00')}</span></span>
+              <span style={{ flex: 1 }}><b>{p.title}</b><br /><span className="small muted">{p.location} · {p.weeks} weeks · {p.start_date ? `from ${nice(p.start_date + 'T12:00:00')}` : 'not started'}</span></span>
               <button className="btn ghost sm" onClick={() => setEditing(p.id)}>Edit</button>
             </div>
           ))}
