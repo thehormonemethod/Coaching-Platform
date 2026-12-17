@@ -1,23 +1,23 @@
 import type { Config } from '@netlify/functions'
 import { admin, pushTo } from '../lib/shared.mts'
+import { addDaysIso, isDueOn } from '../../src/lib/schedule.ts'
 
 /** Runs every hour. Sends check-in reminders at 6pm the day before and 8am on the day, in each client's time zone. */
 export default async () => {
-  const { data: clients } = await admin.from('profiles').select('id, full_name, checkin_day, timezone').eq('role', 'client').eq('status', 'active')
+  const { data: clients } = await admin.from('profiles').select('id, full_name, checkin_day, checkin_every, checkin_anchor, timezone').eq('role', 'client').eq('status', 'active')
   const now = new Date()
   let sent = 0
   for (const c of clients ?? []) {
-    const parts = new Intl.DateTimeFormat('en-AU', { timeZone: c.timezone || 'Australia/Sydney', weekday: 'short', hour: 'numeric', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
+    const parts = new Intl.DateTimeFormat('en-AU', { timeZone: c.timezone || 'Australia/Sydney', hour: 'numeric', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
     const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
-    const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'))
     const hour = Number(get('hour'))
     const localDate = `${get('year')}-${get('month')}-${get('day')}`
     const first = (c.full_name || '').split(' ')[0] || 'lovely'
 
     let kind = ''
     let msg = { title: '', body: '', url: '/checkin' }
-    if (dow === (c.checkin_day + 6) % 7 && hour === 18) { kind = 'checkin-eve'; msg = { ...msg, title: 'Check-in tomorrow', body: `Hey ${first}, your weekly check-in is due tomorrow 🤎` } }
-    if (dow === c.checkin_day && hour === 8) { kind = 'checkin-day'; msg = { ...msg, title: 'Check-in day', body: `Morning ${first}! Your check-in is due today. Takes 5 minutes.` } }
+    if (isDueOn(c, addDaysIso(localDate, 1)) && hour === 18) { kind = 'checkin-eve'; msg = { ...msg, title: 'Check-in tomorrow', body: `Hey ${first}, your check-in is due tomorrow 🤎` } }
+    if (isDueOn(c, localDate) && hour === 8) { kind = 'checkin-day'; msg = { ...msg, title: 'Check-in day', body: `Morning ${first}! Your check-in is due today. Takes 5 minutes.` } }
     if (!kind) continue
 
     // Skip if they already checked in during the last 6 days

@@ -4,11 +4,20 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { DEFAULT_QUESTIONS } from '../lib/defaults'
 import { Icon } from '../components/ui'
+import { GROUP_COLOURS, type Group } from '../components/GroupView'
+import { NewGroup } from './Groups'
 
 export default function CoachLayout() {
   const { profile } = useAuth()
   const loc = useLocation()
   const [counts, setCounts] = useState({ review: 0, unread: 0 })
+  const [groups, setGroups] = useState<Group[]>([])
+  const [newGroup, setNewGroup] = useState(false)
+  useEffect(() => {
+    const load = () => supabase.from('groups').select('*').eq('archived', false).order('created_at').then(({ data }) => setGroups((data ?? []) as Group[]))
+    load(); window.addEventListener('groups-changed', load)
+    return () => window.removeEventListener('groups-changed', load)
+  }, [])
 
   useEffect(() => {
     if (!profile) return
@@ -38,11 +47,22 @@ export default function CoachLayout() {
         <div className="brand">Sammie <em className="accent">Coaching</em><div className="small muted" style={{ fontFamily: 'var(--sans)', marginTop: 4 }}>Coach portal</div></div>
         {link('/', 'grid', 'Overview')}
         {link('/clients', 'users', 'Clients')}
+        {link('/workouts', 'dumbbell', 'Workouts')}
+        {link('/nutrition', 'leaf', 'Nutrition')}
+        {link('/resources', 'play', 'Resources')}
         {link('/checkins', 'check', 'Check-ins', counts.review)}
         {link('/messages', 'chat', 'Messages', counts.unread)}
         {link('/tasks', 'list', 'Tasks')}
         {link('/forms', 'form', 'Check-in forms')}
         {link('/settings', 'user', 'Settings')}
+        <div className="between" style={{ padding: '20px 14px 6px' }}><span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--muted)' }}>Groups</span><button className="iconbtn" style={{ width: 28, height: 28, color: 'var(--berry)' }} aria-label="New group" onClick={() => setNewGroup(true)}><Icon name="plus" size={16} /></button></div>
+        {groups.map((g) => (
+          <NavLink key={g.id} to={`/groups/${g.id}`} className={({ isActive }) => (isActive ? 'active' : '')}>
+            <span style={{ width: 14, height: 14, borderRadius: 4, background: GROUP_COLOURS[g.colour] ?? 'var(--plum)', flex: 'none' }} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name}</span>
+          </NavLink>
+        ))}
+        {groups.length === 0 && <button className="btn quiet sm" style={{ margin: '0 14px', alignSelf: 'flex-start' }} onClick={() => setNewGroup(true)}>+ New group</button>}
+        {newGroup && <NewGroup onClose={() => setNewGroup(false)} />}
       </nav>
       <main className="main"><Outlet /></main>
     </div>

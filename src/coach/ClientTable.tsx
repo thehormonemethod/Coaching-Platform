@@ -4,6 +4,7 @@ import { ago } from '../lib/dates'
 import { fmtChange } from '../lib/data'
 import { nice } from '../lib/dates'
 import { Avatar, Empty, statusPill } from '../components/ui'
+import { TAG_COLOURS } from '../lib/defaults'
 
 interface Props {
   clients: Profile[]
@@ -31,6 +32,7 @@ export default function ClientTable({ clients, last, weights, protos = {} }: Pro
               <span style={{ flex: '1 1 180px', minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 600 }}>{c.full_name || c.email}</span>
                 <span className="small muted">{c.plan_name || 'No plan set'}</span>
+                {c.tags.length > 0 && <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>{c.tags.map((t) => <span key={t} className="pill" style={{ fontSize: 12, padding: '1px 9px', background: TAG_COLOURS[t]?.[0] ?? 'var(--blush)', color: TAG_COLOURS[t]?.[1] ?? 'var(--ink)' }}>{t}</span>)}</span>}
               </span>
               <span className="small" style={{ flex: '0 0 130px' }}>
                 {l ? ago(l.submitted_at) : 'Not yet'}

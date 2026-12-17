@@ -6,10 +6,12 @@ import { useLoad } from '../lib/data'
 import type { Protocol } from '../lib/types'
 import { nice } from '../lib/dates'
 import { Empty, Loading } from '../components/ui'
+import { LearnRows } from '../components/Resources'
 
 export default function ProtocolsPage() {
   const { profile } = useAuth()
   const [view, setView] = useState<Protocol | null>(null)
+  const [tab, setTab] = useState('Protocols')
   const open = (p: Protocol) => setView(p)
   const { data } = useLoad(async () => {
     const { data } = await supabase.from('protocols').select('*').eq('client_id', profile!.id).order('created_at', { ascending: false })
@@ -19,7 +21,9 @@ export default function ProtocolsPage() {
   const [cur, ...past] = data
   return (
     <>
-      <div><p className="kicker">Your plan</p><h1 style={{ fontSize: 30, marginTop: 6 }}>Protocols</h1></div>
+      <div><p className="kicker">Your library</p><h1 style={{ fontSize: 30, marginTop: 6 }}>{tab}</h1></div>
+      <div className="chips" role="tablist">{['Protocols', 'Learn'].map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`chip ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>{t}</button>)}</div>
+      {tab === 'Learn' ? <LearnRows /> : <>
       {!cur ? <div className="card"><Empty>Your first protocol will show up here.</Empty></div> : (
         <div style={{ background: 'var(--chocolate)', color: 'var(--cream)', borderRadius: 'var(--r)', padding: 18 }}>
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--beige)' }}>Current</div>
@@ -39,6 +43,7 @@ export default function ProtocolsPage() {
           ))}
         </div>
       )}
+      </>}
       {view && <ProtocolViewer p={view} onClose={() => setView(null)} />}
     </>
   )

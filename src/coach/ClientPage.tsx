@@ -4,10 +4,15 @@ import { callFn, supabase, upload } from '../lib/supabase'
 import { VoiceRecorder } from '../lib/recorder'
 import { useSigned } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { fmtChange, metricSummary, useLoad } from '../lib/data'
+import { metricSummary, useLoad } from '../lib/data'
 import type { Checkin, CheckinForm, Habit, Note, Profile, Protocol, Task } from '../lib/types'
-import { age, ago, DAY_NAMES, nextDue, nice } from '../lib/dates'
-import { METRICS } from '../lib/defaults'
+import { age, ago, isoDay, nice } from '../lib/dates'
+import { CLIENT_TAGS, METRICS } from '../lib/defaults'
+import { ProgressChart } from '../components/ProgressChart'
+import { ScheduleFields } from '../components/ScheduleFields'
+import ClientWorkouts from './ClientWorkouts'
+import ClientNutrition from './ClientNutrition'
+import { nextDueIso, scheduleLabel } from '../lib/schedule'
 import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
 import HabitWeek from '../components/HabitWeek'
@@ -16,7 +21,7 @@ import TaskList, { AddTask } from './TaskList'
 import ProtocolViewer from '../components/ProtocolViewer'
 import { currentFocus, FocusList, previousFocus, STATUS, type FollowStatus } from '../components/Focus'
 
-const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['tasks', 'Tasks'], ['settings', 'Settings']]
+const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['workouts', 'Workouts'], ['nutrition', 'Nutrition'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['tasks', 'Tasks'], ['settings', 'Settings']]
 
 export default function ClientPage() {
   const { id, tab = '' } = useParams()
@@ -36,6 +41,8 @@ export default function ClientPage() {
       </nav>
       {tab === '' && <Overview c={client} />}
       {tab === 'checkins' && <Checkins c={client} />}
+      {tab === 'workouts' && <ClientWorkouts c={client} />}
+      {tab === 'nutrition' && <ClientNutrition c={client} onSaved={reload} />}
       {tab === 'habits' && <Habits c={client} />}
       {tab === 'protocols' && <Protocols c={client} />}
       {tab === 'messages' && <Messages c={client} />}
@@ -59,7 +66,7 @@ function ChatDock({ c }: { c: Profile }) {
     </button>
   )
   return (
-    <div role="dialog" aria-label={`Chat with ${first}`} style={{ position: 'fixed', right: 24, bottom: 24, width: 'min(400px, calc(100vw - 48px))', height: 'min(640px, calc(100vh - 48px))', background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 'var(--r)', display: 'flex', flexDirection: 'column', zIndex: 15, overflow: 'hidden', boxShadow: '0 12px 40px rgba(43,33,28,.12)' }}>
+    <div role="dialog" aria-label={`Chat with ${first}`} style={{ position: 'fixed', right: 24, bottom: 24, width: 'min(400px, calc(100vw - 48px))', height: 'min(640px, calc(100vh - 48px))', background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 'var(--r)', display: 'flex', flexDirection: 'column', zIndex: 15, overflow: 'hidden', boxShadow: '0 12px 40px rgba(26,34,50,.12)' }}>
       <div className="row" style={{ padding: '12px 14px', borderBottom: '1px solid var(--rose)' }}>
         <Avatar name={c.full_name} path={c.avatar_path} />
         <span style={{ flex: 1, fontFamily: 'var(--serif)', fontSize: 20 }}>{first}</span>
@@ -104,7 +111,7 @@ function Overview({ c }: { c: Profile }) {
       <div className="card" style={{ border: '1.5px solid var(--pink)' }}>
         <div className="between" style={{ marginBottom: 6 }}>
           <h2>Focus until next check-in</h2>
-          {focus && <span className="small muted">Set {nice(focus.set.reviewed_at)} · due {DAY_NAMES[c.checkin_day]}</span>}
+          {focus && <span className="small muted">Set {nice(focus.set.reviewed_at)} · due {nice(nextDueIso(c, isoDay()))}</span>}
         </div>
         {focus ? <FocusList items={focus.set.focus} statuses={focus.next?.focus_followup ?? {}} />
           : <Empty>No focus set yet. Add one when you review a check-in.</Empty>}
@@ -138,14 +145,15 @@ function Overview({ c }: { c: Profile }) {
 
       <div className="card">
         <div className="between" style={{ marginBottom: 8 }}><h2>Measurements</h2><Link to={`/clients/${c.id}/progress`} className="small">All progress</Link></div>
-        <MetricRows metrics={data.metrics} />
+        <ProgressChart metrics={data.metrics} />
       </div>
 
       <div className="card stack">
-        <div className="between"><h2>Weekly check-in</h2></div>
+        <div className="between"><h2>Check-in schedule</h2><Link to={`/clients/${c.id}/settings`} className="small">Change</Link></div>
         <div className="soft" style={{ background: 'var(--petal)' }}>
-          <div style={{ fontWeight: 600 }}>Next due {DAY_NAMES[c.checkin_day]} {nice(nextDue(c.checkin_day).toISOString())}</div>
-          <div className="small">A reminder goes to her phone the day before and on the morning it's due.</div>
+          <div style={{ fontWeight: 600 }}>Next due {nice(nextDueIso(c, isoDay()), { weekday: 'long', day: 'numeric', month: 'short' })}</div>
+          <div className="small">{scheduleLabel(c)}</div>
+          <div className="small muted">Reminders go out the evening before and the morning it's due.</div>
         </div>
         {data.last ? <div className="small">Last sent {ago(data.last.submitted_at).toLowerCase()} · {data.last.reviewed_at ? 'reviewed' : <b style={{ color: 'var(--berry)' }}>waiting for your review</b>}</div> : <div className="small muted">No check-ins yet</div>}
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => nav(`/clients/${c.id}/checkins`)}>Open check-ins</button>
@@ -161,25 +169,6 @@ function Overview({ c }: { c: Profile }) {
         {data.proto ? <ProtocolRow p={data.proto} current /> : <Empty>No protocol uploaded yet</Empty>}
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => nav(`/clients/${c.id}/protocols`)}>All protocols</button>
       </div>
-    </div>
-  )
-}
-
-function MetricRows({ metrics }: { metrics: Awaited<ReturnType<typeof metricSummary>> }) {
-  const keys = METRICS.filter((m) => metrics[m.key])
-  if (!keys.length) return <Empty>No measurements yet. They fill in from check-ins.</Empty>
-  return (
-    <div className="list">
-      {keys.map((m) => {
-        const s = metrics[m.key]
-        return (
-          <div key={m.key} className="row" style={{ padding: '12px 0' }}>
-            <span style={{ flex: 1 }}>{m.label}</span>
-            <b>{Number(s.last.value)} {m.unit}</b>
-            <span style={{ width: 90, textAlign: 'right', color: 'var(--plum)', fontWeight: 600 }}>{s.all.length > 1 ? fmtChange(Number(s.first.value), Number(s.last.value), m.unit) : ''}</span>
-          </div>
-        )
-      })}
     </div>
   )
 }
@@ -231,7 +220,7 @@ function Checkins({ c }: { c: Profile }) {
   }
 
   if (!data) return <Loading />
-  if (!data.length) return <div className="card"><Empty>No check-ins yet. {first} is due {DAY_NAMES[c.checkin_day]}.</Empty></div>
+  if (!data.length) return <div className="card"><Empty>No check-ins yet. {first} is due {nice(nextDueIso(c, isoDay()), { weekday: 'long', day: 'numeric', month: 'short' })}.</Empty></div>
   return (
     <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', alignItems: 'start' }}>
       <div className="card">
@@ -426,18 +415,7 @@ function Progress({ c }: { c: Profile }) {
   if (!data) return <Loading />
   return (
     <div className="grid">
-      <div className="card"><h2 style={{ marginBottom: 8 }}>Summary</h2><MetricRows metrics={data} /></div>
-      {METRICS.filter((m) => data[m.key]?.all.length > 1).map((m) => {
-        const all = data[m.key].all.slice(-12)
-        const vals = all.map((x) => Number(x.value)); const lo = Math.min(...vals), hi = Math.max(...vals)
-        return (
-          <div key={m.key} className="card">
-            <div className="between"><h2>{m.label}</h2><b style={{ color: 'var(--plum)' }}>{vals[vals.length - 1]} {m.unit}</b></div>
-            <div className="bars" style={{ margin: '16px 0 6px' }}>{all.map((x, i) => <span key={x.id} className={i === all.length - 1 ? 'last' : ''} style={{ height: `${hi === lo ? 60 : 20 + (80 * (Number(x.value) - lo)) / (hi - lo)}%` }} title={`${nice(x.measured_on)}: ${x.value} ${m.unit}`} />)}</div>
-            <div className="between small muted"><span>{nice(all[0].measured_on)}</span><span>{nice(all[all.length - 1].measured_on)}</span></div>
-          </div>
-        )
-      })}
+      <div className="card" style={{ gridColumn: '1 / -1' }}><h2 style={{ marginBottom: 12 }}>Progress</h2><ProgressChart metrics={data} /></div>
       <form className="card stack" onSubmit={add}>
         <h2>Add a measurement</h2>
         <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -477,7 +455,7 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
     const { error } = await supabase.from('profiles').update({
       full_name: f.full_name, phone: f.phone || null, sex: f.sex || null, birth_date: f.birth_date || null,
       height_cm: f.height_cm || null, status: f.status, plan_name: f.plan_name || null, start_date: f.start_date || null,
-      end_date: f.end_date || null, checkin_form_id: f.checkin_form_id || null, checkin_day: Number(f.checkin_day),
+      end_date: f.end_date || null, checkin_form_id: f.checkin_form_id || null, checkin_day: Number(f.checkin_day), checkin_every: f.checkin_every || 1, checkin_anchor: f.checkin_anchor || null,
       timezone: f.timezone, tags: f.tagText.split(',').map((t) => t.trim()).filter(Boolean),
     }).eq('id', c.id)
     setMsg(error ? error.message : 'Saved'); if (!error) onSaved()
@@ -505,10 +483,15 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
           <div style={{ flex: '1 1 150px' }}>{field('End date', 'end_date', 'date')}</div>
         </div>
         <label className="field">Status<select value={f.status} onChange={(e) => set('status', e.target.value)}><option value="active">Active</option><option value="paused">Paused</option><option value="archived">Archived (hidden, can’t check in)</option></select></label>
-        {field('Tags (comma separated)', 'tagText')}
+        <div className="field" style={{ fontWeight: 600, fontSize: 15 }}>Tags
+          <div className="chips" style={{ marginTop: 6 }}>
+            {CLIENT_TAGS.map((t) => { const tags = f.tagText.split(',').map((x) => x.trim()).filter(Boolean); const on = tags.includes(t); return <button type="button" key={t} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => set('tagText', (on ? tags.filter((x) => x !== t) : [...tags, t]).join(', '))}>{t}</button> })}
+          </div>
+        </div>
+        {field('Tags list (type your own, comma separated)', 'tagText')}
         <h2 style={{ marginTop: 8 }}>Check-ins</h2>
         <label className="field">Form<select value={f.checkin_form_id ?? ''} onChange={(e) => set('checkin_form_id', e.target.value)}><option value="">Default form</option>{forms.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-        <label className="field">Due every<select value={f.checkin_day} onChange={(e) => set('checkin_day', e.target.value)}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
+        <ScheduleFields value={f} onChange={(sch) => setF({ ...f, ...sch })} />
         {field('Time zone', 'timezone')}
         <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
         {msg && <div style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</div>}

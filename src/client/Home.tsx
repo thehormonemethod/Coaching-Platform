@@ -1,11 +1,12 @@
+import { LineChart } from '../components/ProgressChart'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import type { Habit, HabitLog, Metric } from '../lib/types'
-import { DAY_NAMES, isoDay, nice } from '../lib/dates'
-import { Avatar, Empty, Loading } from '../components/ui'
+import { isoDay, nice } from '../lib/dates'
+import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import { checkinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
 
@@ -14,13 +15,14 @@ export default function Home() {
   const p = profile!
   const today = isoDay()
   const { data, reload } = useLoad(async () => {
-    const [status, habits, logs, weights] = await Promise.all([
+    const [status, habits, logs, weights, wdays] = await Promise.all([
       checkinStatus(p),
       supabase.from('habits').select('*').eq('client_id', p.id).eq('active', true).order('sort'),
       supabase.from('habit_logs').select('*').eq('client_id', p.id).eq('day', today),
       supabase.from('metric_entries').select('*').eq('client_id', p.id).eq('metric', 'weight').order('measured_on', { ascending: false }).limit(8),
+      supabase.from('workout_days').select('id, done_at, workout:program_workouts(id, title, exercises)').eq('client_id', p.id).eq('on_date', today),
     ])
-    return { status, habits: (habits.data ?? []) as Habit[], weights: ((weights.data ?? []) as Metric[]).reverse(), logs: (logs.data ?? []) as HabitLog[] }
+    return { status, habits: (habits.data ?? []) as Habit[], weights: ((weights.data ?? []) as Metric[]).reverse(), logs: (logs.data ?? []) as HabitLog[], wdays: (wdays.data ?? []) as unknown as { id: string; done_at: string | null; workout: { id: string; title: string; exercises: unknown[] } | null }[] }
   })
   const [done, setDone] = useState<Record<string, boolean>>({})
   useEffect(() => { if (data) setDone(Object.fromEntries(data.logs.map((l) => [l.habit_id, l.done]))) }, [data])
@@ -40,7 +42,7 @@ export default function Home() {
   const first = p.full_name.split(' ')[0] || 'lovely'
   const { status } = data
   const ws = data.weights
-  const vals = ws.map((x) => Number(x.value)); const lo = Math.min(...vals), hi = Math.max(...vals)
+  const vals = ws.map((x) => Number(x.value))
   const lastReview = status.all.find((c) => c.review && c.reviewed_at && Date.now() - new Date(c.reviewed_at).getTime() < 7 * 86400000)
   return (
     <>
@@ -52,13 +54,20 @@ export default function Home() {
       <div className="hero">
         {status.done ? <>
           <div style={{ fontWeight: 600, fontSize: 17 }}>Check-in sent 🤎</div>
-          <div className="sub">Next one is due {DAY_NAMES[p.checkin_day]}. Sammie will review this one soon.</div>
+          <div className="sub">Next one is due {status.nextLabel}. Sammie will review this one soon.</div>
         </> : <>
-          <div style={{ fontWeight: 600, fontSize: 17 }}>{status.dueToday ? 'Your check-in is due today' : `Your check-in is due ${DAY_NAMES[p.checkin_day]}`}</div>
+          <div style={{ fontWeight: 600, fontSize: 17 }}>{status.dueToday ? 'Your check-in is due today' : `Your check-in is due ${status.dueLabel}`}</div>
           <div className="sub">Takes about 5 minutes.</div>
           <Link to="/checkin" className="btn" style={{ background: '#fff', color: 'var(--plum)' }}>Start check-in</Link>
         </>}
       </div>
+
+      {data.wdays.filter((d) => d.workout).map((d) => (
+        <Link key={d.id} to={`/train/${d.workout!.id}?day=${d.id}`} className="card tight row" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <span style={{ width: 44, height: 44, borderRadius: 14, background: d.done_at ? 'var(--berry)' : 'var(--petal)', color: d.done_at ? '#fff' : 'var(--plum)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Icon name="dumbbell" /></span>
+          <span style={{ flex: 1 }}><p className="kicker">Today's workout</p><b>{d.workout!.title}</b>{d.done_at ? ' · done 🤎' : <span className="small muted"> · {d.workout!.exercises.length} exercises</span>}</span>
+        </Link>
+      ))}
 
       {lastReview && (
         <Link to={`/checkin?c=${lastReview.id}`} className="card tight" style={{ textDecoration: 'none', color: 'inherit' }}>
@@ -73,7 +82,7 @@ export default function Home() {
         if (!f || f.next) return null
         return (
           <div className="card tight" style={{ border: '1.5px solid var(--pink)' }}>
-            <p className="kicker">Your focus until {DAY_NAMES[p.checkin_day]}</p>
+            <p className="kicker">Your focus until {status.dueLabel}</p>
             <FocusList items={f.set.focus} />
           </div>
         )
@@ -91,10 +100,7 @@ export default function Home() {
 
       <div className="card tight">
         <div className="between"><h2>Weight</h2>{vals.length > 0 && <b style={{ color: 'var(--plum)' }}>{vals[vals.length - 1]} kg</b>}</div>
-        {vals.length > 1 && <>
-          <div className="bars" style={{ margin: '16px 0 6px' }}>{ws.map((x, i) => <span key={x.id} className={i === ws.length - 1 ? 'last' : ''} style={{ height: `${hi === lo ? 60 : 20 + (80 * (Number(x.value) - lo)) / (hi - lo)}%` }} />)}</div>
-          <div className="between small muted"><span>{nice(ws[0].measured_on)}</span><span>{nice(ws[ws.length - 1].measured_on)}</span></div>
-        </>}
+        {ws.length > 0 && <div style={{ marginTop: 8 }}><LineChart points={ws} unit="kg" height={150} width={340} /></div>}
         <form className="row" style={{ marginTop: 14 }} onSubmit={logWeight}>
           <label className="hide" htmlFor="w">Today's weight in kilos</label>
           <input id="w" inputMode="decimal" placeholder="Today's weight (kg)" value={w} onChange={(e) => setW(e.target.value)} />
