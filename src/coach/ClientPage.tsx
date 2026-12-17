@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth'
 import { metricSummary, useLoad } from '../lib/data'
 import type { Checkin, CheckinForm, Habit, Note, Profile, Protocol, Task } from '../lib/types'
 import { age, ago, isoDay, nice } from '../lib/dates'
-import { METRICS } from '../lib/defaults'
+import { CLIENT_TAGS, METRICS } from '../lib/defaults'
 import { ProgressChart } from '../components/ProgressChart'
 import { ScheduleFields } from '../components/ScheduleFields'
 import { nextDueIso, scheduleLabel } from '../lib/schedule'
@@ -479,7 +479,12 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
           <div style={{ flex: '1 1 150px' }}>{field('End date', 'end_date', 'date')}</div>
         </div>
         <label className="field">Status<select value={f.status} onChange={(e) => set('status', e.target.value)}><option value="active">Active</option><option value="paused">Paused</option><option value="archived">Archived (hidden, can’t check in)</option></select></label>
-        {field('Tags (comma separated)', 'tagText')}
+        <div className="field" style={{ fontWeight: 600, fontSize: 15 }}>Tags
+          <div className="chips" style={{ marginTop: 6 }}>
+            {CLIENT_TAGS.map((t) => { const tags = f.tagText.split(',').map((x) => x.trim()).filter(Boolean); const on = tags.includes(t); return <button type="button" key={t} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => set('tagText', (on ? tags.filter((x) => x !== t) : [...tags, t]).join(', '))}>{t}</button> })}
+          </div>
+        </div>
+        {field('Tags list (type your own, comma separated)', 'tagText')}
         <h2 style={{ marginTop: 8 }}>Check-ins</h2>
         <label className="field">Form<select value={f.checkin_form_id ?? ''} onChange={(e) => set('checkin_form_id', e.target.value)}><option value="">Default form</option>{forms.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
         <ScheduleFields value={f} onChange={(sch) => setF({ ...f, ...sch })} />

@@ -3,16 +3,20 @@ import { currentProtocols, getClients, lastCheckins, useLoad, weightChanges } fr
 import { Loading } from '../components/ui'
 import ClientTable from './ClientTable'
 import AddClient from './AddClient'
+import { CLIENT_TAGS } from '../lib/defaults'
 
 export default function Clients() {
   const [q, setQ] = useState('')
-  const [status, setStatus] = useState('active')
+  const [filter, setFilter] = useState('All')
   const [adding, setAdding] = useState(false)
   const { data, reload } = useLoad(async () => {
     const [clients, last, weights, protos] = await Promise.all([getClients(true), lastCheckins(), weightChanges(), currentProtocols()])
     return { clients, last, weights, protos }
   })
-  const list = (data?.clients ?? []).filter((c) => (status === 'all' || c.status === status) &&
+  const all = data?.clients ?? []
+  const match = (c: (typeof all)[number], f: string) => f === 'Archived' ? c.status === 'archived' : c.status !== 'archived' && (f === 'All' || (f === 'Paused' ? c.status === 'paused' : c.tags.includes(f)))
+  const filters = ['All', ...CLIENT_TAGS, ...new Set(all.flatMap((c) => c.tags).filter((t) => !CLIENT_TAGS.includes(t))), 'Paused', 'Archived']
+  const list = all.filter((c) => match(c, filter) &&
     (c.full_name + ' ' + (c.email ?? '') + ' ' + (c.plan_name ?? '')).toLowerCase().includes(q.toLowerCase()))
   return (
     <div className="wrap">
@@ -20,9 +24,9 @@ export default function Clients() {
       <div className="card stack">
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <input aria-label="Search clients" placeholder="Search by name, email or plan" style={{ flex: '3 1 240px' }} value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label="Status" style={{ flex: '1 1 140px' }} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="active">Active</option><option value="paused">Paused</option><option value="archived">Archived</option><option value="all">Everyone</option>
-          </select>
+        </div>
+        <div className="chips" role="tablist" aria-label="Filter clients">
+          {filters.map((f) => <button key={f} role="tab" aria-selected={filter === f} className={`chip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>{f} <span style={{ opacity: .7 }}>{all.filter((c) => match(c, f)).length}</span></button>)}
         </div>
         {data ? <ClientTable clients={list} last={data.last} weights={data.weights} protos={data.protos} /> : <Loading />}
       </div>

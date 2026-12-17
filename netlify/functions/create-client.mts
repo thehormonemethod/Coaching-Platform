@@ -26,6 +26,7 @@ export default async (req: Request) => {
     checkin_every: [1, 2, 4].includes(b.checkin_every) ? b.checkin_every : 1,
     checkin_anchor: /^\d{4}-\d{2}-\d{2}$/.test(b.checkin_anchor ?? '') ? b.checkin_anchor : null,
     checkin_form_id: form?.id ?? null,
+    tags: Array.isArray(b.tags) ? b.tags.filter((t: unknown) => typeof t === 'string').slice(0, 10) : [],
   }).eq('id', data.user.id)
   return json({ id: data.user.id })
 }
