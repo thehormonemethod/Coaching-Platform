@@ -2,7 +2,8 @@ import { admin, caller, json, pushTo } from '../lib/shared.mts'
 
 /** Called by the app right after something happens that the other person should hear about. */
 export default async (req: Request) => {
-  const me = await caller(req)
+  let me: Awaited<ReturnType<typeof caller>>
+  try { me = await caller(req) } catch (e) { return json({ error: (e as Error).message }, 500) }
   if (!me) return json({ error: 'Not logged in' }, 401)
   const b = await req.json().catch(() => ({}))
   const first = (n: string) => (n || '').split(' ')[0] || 'Your client'
