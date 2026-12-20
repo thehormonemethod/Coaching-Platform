@@ -18,5 +18,5 @@ Stages: 1 core (done), 2 workouts/meal plans/nutrition logging, 3 Stripe, onboar
 - VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 - VAPID_PUBLIC_KEY / VITE_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (push notifications)
 - RESEND_API_KEY (invite and welcome emails from sammie@thehormonemethod.com.au; optional EMAIL_FROM, REPLY_TO_EMAIL)
-- STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (webhook: /.netlify/functions/stripe-webhook, events checkout.session.completed, invoice.payment_failed, customer.subscription.deleted)
+- STRIPE_SECRET_KEY (sk_live_…, Stripe only shows it once), STRIPE_WEBHOOK_SECRET (whsec_…). Webhook destination: events from "Your account" (not Connected accounts), snapshot payload, URL <site>/.netlify/functions/stripe-webhook, events checkout.session.completed, invoice.payment_failed, customer.subscription.deleted. Zapier is also connected to her Stripe; leave it alone. If a webhook is missed, the Finish setup button on an invite checks Stripe and sets the client up.
 New variables only take effect after the next deploy.
