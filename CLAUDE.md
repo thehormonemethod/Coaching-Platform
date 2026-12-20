@@ -11,5 +11,12 @@ Database changes: Sammie runs SQL in the Supabase SQL editor herself; give her a
 
 ## Stack
 React + Vite PWA (`src/`), Supabase (auth, Postgres with RLS, storage), Netlify functions (`netlify/functions`).
-Brand: Sammie Marfell design system (pinks + browns, Fraunces/DM Sans). Australian English, no em dashes in copy.
+Brand: Sammie Marfell design system (greige, white, mauve, navy, beige; pinks retired, browns set aside; Fraunces/DM Sans). Australian English, no em dashes in copy.
 Stages: 1 core (done), 2 workouts/meal plans/nutrition logging, 3 Stripe, onboarding automations, challenges, community.
+
+## Netlify environment variables (values live only in Netlify, never in chat or code)
+- VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+- VAPID_PUBLIC_KEY / VITE_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (push notifications)
+- RESEND_API_KEY (invite and welcome emails from sammie@thehormonemethod.com.au; optional EMAIL_FROM, REPLY_TO_EMAIL)
+- STRIPE_SECRET_KEY (sk_live_…, Stripe only shows it once), STRIPE_WEBHOOK_SECRET (whsec_…). Webhook destination: events from "Your account" (not Connected accounts), snapshot payload, URL <site>/.netlify/functions/stripe-webhook, events checkout.session.completed, invoice.payment_failed, customer.subscription.deleted. Zapier is also connected to her Stripe; leave it alone. If a webhook is missed, the Finish setup button on an invite checks Stripe and sets the client up.
+New variables only take effect after the next deploy. Each variable needs scope Functions and a value for every deploy context (Production and Deploy Previews), or test links can't see it.

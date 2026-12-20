@@ -3,6 +3,13 @@
 // Without an anchor, a weekly schedule on `day` is assumed.
 
 const DAY = 86400000
+
+/** Sammie's rhythm: a check-in opens 2 days before its due day (Monday for a Wednesday) and is due by 6pm on the day. */
+export const OPENS_DAYS_BEFORE = 2
+export const DUE_HOUR = 18
+/** New clients from a package get check-ins due on this weekday (3 = Wednesday). */
+export const DEFAULT_DUE_WEEKDAY = 3
+
 export type Schedule = { checkin_day: number; checkin_every?: number | null; checkin_anchor?: string | null }
 
 /** Days since 1970-01-01 for a yyyy-mm-dd date (time zone free) */
@@ -43,15 +50,33 @@ export function scheduleLabel(s: Schedule) {
   return `${EVERY_LABEL[e]} on ${days[s.checkin_day]}${e === 1 ? 's' : ''}`
 }
 
+/** First date on or after `iso` that falls on `weekday` (0 = Sunday). */
+export function onOrAfterWeekday(iso: string, weekday: number) {
+  const n = dayNum(iso)
+  const wd = (n + 4) % 7 // 1970-01-01 was a Thursday
+  return isoOf(n + ((weekday - wd + 7) % 7))
+}
+
 /**
- * Missed check-in: the last due date has passed and nothing was sent from 6 days before it until today.
+ * Where a client is in their check-in cycle, given the local date and hour.
+ * `last` is the most recent due date whose 6pm deadline has passed; `next` is the next one still to come.
+ * Each check-in window opens OPENS_DAYS_BEFORE days before its due date.
+ */
+export function cycle(s: Schedule, today: string, hour: number) {
+  const pastDeadlineToday = isDueOn(s, today) && hour >= DUE_HOUR
+  const next = pastDeadlineToday ? nextDueIso(s, addDaysIso(today, 1)) : nextDueIso(s, today)
+  const last = pastDeadlineToday ? today : prevDueIso(s, today)
+  return { next, nextOpens: addDaysIso(next, -OPENS_DAYS_BEFORE), last, lastOpened: last ? addDaysIso(last, -OPENS_DAYS_BEFORE) : null, isOpen: today >= addDaysIso(next, -OPENS_DAYS_BEFORE) }
+}
+
+/**
+ * Missed check-in: the last 6pm deadline has passed and nothing was sent since that check-in opened.
  * `sentDays` are yyyy-mm-dd days the client sent check-ins.
  */
-export function missedSince(s: Schedule, today: string, sentDays: string[], startedOn?: string | null) {
-  const prev = prevDueIso(s, today)
-  if (!prev) return null
-  if (startedOn && prev < startedOn) return null
-  const from = addDaysIso(prev, -6)
-  if (sentDays.some((d) => d >= from)) return null
-  return { due: prev, days: daysBetween(prev, today) }
+export function missedSince(s: Schedule, today: string, sentDays: string[], startedOn?: string | null, hour = 12) {
+  const { last, lastOpened } = cycle(s, today, hour)
+  if (!last || !lastOpened) return null
+  if (startedOn && last < startedOn) return null
+  if (sentDays.some((d) => d >= lastOpened)) return null
+  return { due: last, days: daysBetween(last, today) }
 }

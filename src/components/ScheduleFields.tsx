@@ -14,8 +14,8 @@ export function ScheduleFields({ value, onChange }: { value: Schedule; onChange:
           {[1, 2, 4].map((n) => <button type="button" key={n} className={`chip ${every === n ? 'on' : ''}`} aria-pressed={every === n} onClick={() => set(n, next)}>{EVERY_LABEL[n]}</button>)}
         </div>
       </div>
-      <label className="field">Next check-in<input type="date" min={today} value={next} onChange={(e) => e.target.value && set(every, e.target.value)} /></label>
-      <div className="small muted">{every === 1 ? 'Then every week on the same day.' : `Then every ${every * 7} days from that date, so it never skips or doubles up.`}</div>
+      <label className="field">Next check-in due<input type="date" min={today} value={next} onChange={(e) => e.target.value && set(every, e.target.value)} /></label>
+      <div className="small muted">{every === 1 ? 'Then every week on the same day.' : `Then every ${every * 7} days from that date, so it never skips or doubles up.`} Each one opens 2 days before and is due by 6pm on the day.</div>
     </div>
   )
 }

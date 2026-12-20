@@ -14,7 +14,7 @@ export default function TaskList({ tasks, clients, onChange, showClient = true }
   if (!tasks.length) return <Empty>Nothing due. Nice.</Empty>
   return (
     <div className="list">
-      {tasks.map((t) => (
+      {[...tasks].sort((a, b) => Number(!!a.done_at) - Number(!!b.done_at)).map((t) => (
         <div key={t.id} className="row" style={{ padding: '12px 0' }}>
           <input type="checkbox" checked={!!t.done_at} onChange={() => toggle(t)} aria-label={`Done: ${t.title}`} />
           <span style={{ flex: 1, minWidth: 0, textDecoration: t.done_at ? 'line-through' : 'none', color: t.done_at ? 'var(--muted)' : undefined }}>

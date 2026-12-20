@@ -9,6 +9,7 @@ import { isoDay, nice } from '../lib/dates'
 import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import { checkinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
+import { IntakeCard } from './Intake'
 
 export default function Home() {
   const { profile } = useAuth()
@@ -50,14 +51,18 @@ export default function Home() {
         <div><p className="kicker">{nice(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1 style={{ fontSize: 34, marginTop: 6 }}>Hey <em className="accent">{first}</em></h1></div>
         <Link to="/me" aria-label="Me"><Avatar name={p.full_name} path={p.avatar_path} /></Link>
       </div>
+      <IntakeCard />
 
       <div className="hero">
-        {status.done ? <>
+        {status.state === 'done' ? <>
           <div style={{ fontWeight: 600, fontSize: 17 }}>Check-in sent 🤎</div>
-          <div className="sub">Next one is due {status.nextLabel}. Sammie will review this one soon.</div>
+          <div className="sub">The next one opens {status.opensLabel} and is due by {status.nextLabel}.</div>
+        </> : status.state === 'notyet' ? <>
+          <div style={{ fontWeight: 600, fontSize: 17 }}>Your next check-in opens {status.opensLabel}</div>
+          <div className="sub">Have it in by {status.nextLabel}.</div>
         </> : <>
-          <div style={{ fontWeight: 600, fontSize: 17 }}>{status.dueToday ? 'Your check-in is due today' : `Your check-in is due ${status.dueLabel}`}</div>
-          <div className="sub">Takes about 5 minutes.</div>
+          <div style={{ fontWeight: 600, fontSize: 17 }}>{status.state === 'late' ? 'Your check-in is late' : `Your check-in is due ${status.dueLabel}`}</div>
+          <div className="sub">{status.state === 'late' ? `It was due ${status.lateLabel} at 6pm. Send it when you can.` : 'Takes about 5 minutes.'}</div>
           <Link to="/checkin" className="btn" style={{ background: '#fff', color: 'var(--plum)' }}>Start check-in</Link>
         </>}
       </div>
@@ -82,7 +87,7 @@ export default function Home() {
         if (!f || f.next) return null
         return (
           <div className="card tight" style={{ border: '1.5px solid var(--pink)' }}>
-            <p className="kicker">Your focus until {status.dueLabel}</p>
+            <p className="kicker">Your focus until {status.untilLabel}</p>
             <FocusList items={f.set.focus} />
           </div>
         )

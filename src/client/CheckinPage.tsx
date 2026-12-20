@@ -9,6 +9,7 @@ import { DEFAULT_QUESTIONS } from '../lib/defaults'
 import { Loading } from '../components/ui'
 import CheckinAnswers from '../components/CheckinAnswers'
 import { checkinStatus } from './useCheckinStatus'
+import { EVERY_LABEL } from '../lib/schedule'
 import { Linkify, ReviewAudio } from '../coach/ClientPage'
 
 export default function CheckinPage() {
@@ -18,7 +19,7 @@ export default function CheckinPage() {
     const status = await checkinStatus(p)
     let form: CheckinForm | null = null
     if (p.checkin_form_id) form = (await supabase.from('checkin_forms').select('*').eq('id', p.checkin_form_id).maybeSingle()).data as CheckinForm | null
-    if (!form) form = (await supabase.from('checkin_forms').select('*').order('is_default', { ascending: false }).order('created_at').limit(1)).data?.[0] as CheckinForm | null
+    if (!form) form = (await supabase.from('checkin_forms').select('*').eq('kind', 'checkin').order('is_default', { ascending: false }).order('created_at').limit(1)).data?.[0] as CheckinForm | null
     return { status, form }
   })
   const [answers, setAnswers] = useState<Record<string, string | number | boolean>>({})
@@ -56,12 +57,17 @@ export default function CheckinPage() {
     setBusy(false)
   }
 
-  const showForm = !data.status.done || again
+  const st = data.status
+  const showForm = st.state === 'open' || st.state === 'late' || again
+  const every = p.checkin_every || 1
+  const span = every === 1 ? <>How was your <em className="accent">week</em>?</> : <>How have the last {every === 2 ? 'two' : 'four'} <em className="accent">weeks</em> been?</>
   return (
     <>
       {showForm ? (
         <form className="stack" onSubmit={submit}>
-          <div><p className="kicker">Weekly check-in</p><h1 style={{ fontSize: 30, marginTop: 6 }}>How was your <em className="accent">week</em>?</h1></div>
+          <div><p className="kicker">{EVERY_LABEL[every] ?? 'Your'} check-in</p><h1 style={{ fontSize: 30, marginTop: 6 }}>{span}</h1></div>
+          {!again && st.state === 'open' && <div className="soft small">Due by <b>{st.dueLabel}</b>.</div>}
+          {!again && st.state === 'late' && <div className="soft small">This one was due {st.lateLabel} at 6pm, so it's late. Send it anyway so Sammie has your update.</div>}
           {data.form?.intro && <p style={{ margin: 0 }}>{data.form.intro}</p>}
           {qs.map((q) => (
             <div key={q.id} className="card tight stack" style={{ gap: 8 }}>
@@ -80,12 +86,18 @@ export default function CheckinPage() {
           {err && <div className="error">{err}</div>}
           <button className="btn block" disabled={busy}>{busy ? 'Sending…' : 'Send to Sammie'}</button>
         </form>
-      ) : (
+      ) : st.state === 'done' ? (
         <div className="stack" style={{ alignItems: 'center', textAlign: 'center', padding: '32px 0 8px' }}>
           <div style={{ fontFamily: 'var(--serif)', fontSize: 34, color: 'var(--plum)' }}>Done, <em className="accent">legend</em></div>
-          <p style={{ margin: 0, maxWidth: 300 }}>Your check-in is with Sammie. Your next one is due {data.status.nextLabel}.</p>
+          <p style={{ margin: 0, maxWidth: 300 }}>Your check-in is with Sammie. The next one opens <b>{st.opensLabel}</b> and is due by <b>{st.nextLabel}</b>.</p>
           <div className="hand">proud of you 🤎</div>
           <button className="btn ghost sm" onClick={() => setAgain(true)}>Send another one</button>
+        </div>
+      ) : (
+        <div className="stack" style={{ alignItems: 'center', textAlign: 'center', padding: '32px 0 8px' }}>
+          <p className="kicker">{EVERY_LABEL[every] ?? 'Your'} check-in</p>
+          <div style={{ fontFamily: 'var(--serif)', fontSize: 30, color: 'var(--plum)' }}>Not due <em className="accent">yet</em></div>
+          <p style={{ margin: 0, maxWidth: 300 }}>Your next check-in opens <b>{st.opensLabel}</b>. Have it in by <b>{st.nextLabel}</b>.</p>
         </div>
       )}
 
