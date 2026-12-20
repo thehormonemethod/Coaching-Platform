@@ -85,7 +85,6 @@ export async function stripe(path: string, params: Record<string, string> = {}, 
   return j as Record<string, unknown>
 }
 
-/** Checks a webhook really came from Stripe. */
 /** Checks a Stripe webhook really came from Stripe. Returns '' when it did, otherwise the reason. */
 export function stripeSignatureProblem(raw: string, header: string | null) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim()

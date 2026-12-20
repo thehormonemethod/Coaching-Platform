@@ -57,6 +57,10 @@ export default function Onboarding() {
     setMsg('')
     try { await callFn('send-invite', { resend_id: i.id }); setMsg(`Sent ${i.full_name} a fresh invite`); reload() } catch (e) { setMsg((e as Error).message) }
   }
+  async function finish(i: Invite) {
+    setMsg(`Checking Stripe for ${i.full_name}'s payment…`)
+    try { await callFn('finish-invite', { id: i.id }); setMsg(`${i.full_name} is all set up 🎉`); reload() } catch (e) { setMsg((e as Error).message); reload() }
+  }
   async function cancel(i: Invite) {
     await supabase.from('invites').update({ status: 'cancelled' }).eq('id', i.id); reload()
   }
@@ -80,7 +84,8 @@ export default function Onboarding() {
                 <span style={{ flex: '1 1 120px' }} className="small">{pkgName(i.package_id)}</span>
                 <span style={{ flex: '1 1 120px' }} className="small muted">{i.paid_at ? `Paid ${nice(i.paid_at, { day: 'numeric', month: 'short' })}` : `Sent ${nice(i.sent_at, { day: 'numeric', month: 'short' })}`}</span>
                 <span className="pill" style={{ background: STATUS[i.status][1], color: 'var(--ink)' }} title={i.error ?? undefined}>{STATUS[i.status][0]}</span>
-                {(i.status === 'sent' || i.status === 'failed') && <span className="row" style={{ gap: 6 }}>
+                {(i.status === 'sent' || i.status === 'paid' || i.status === 'failed') && <span className="row" style={{ gap: 6 }}>
+                  <button className="btn ghost sm" title="Already paid? Checks Stripe and sets them up" onClick={() => finish(i)}>Finish setup</button>
                   {i.status === 'sent' && <button className="btn ghost sm" onClick={() => resend(i)}>Resend</button>}
                   {i.status === 'sent' && <button className="btn ghost sm" onClick={() => cancel(i)}>Cancel</button>}
                 </span>}
