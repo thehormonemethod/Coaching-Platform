@@ -1,11 +1,13 @@
 import { admin } from '../lib/shared.mts'
-import { coachTask, setUpClient, siteUrl, stripeSigned } from '../lib/onboarding.mts'
+import { coachTask, setUpClient, siteUrl, stripeSignatureProblem } from '../lib/onboarding.mts'
 
 /** Stripe tells us about payments here. */
 export default async (req: Request) => {
   const raw = await req.text()
-  if (!stripeSigned(raw, req.headers.get('stripe-signature'))) return new Response('Bad signature', { status: 400 })
-  const ev = JSON.parse(raw) as { type: string; data: { object: Record<string, unknown> } }
+  const problem = stripeSignatureProblem(raw, req.headers.get('stripe-signature'))
+  if (problem) { console.error('stripe webhook rejected:', problem); return new Response(problem, { status: 400 }) }
+  const ev = JSON.parse(raw) as { type: string; data?: { object?: Record<string, unknown> } }
+  if (!ev.data?.object) return new Response(`Got a thin event (${ev.type}). In Stripe, set this destination's payload style to Snapshot.`, { status: 400 })
   const o = ev.data.object
 
   if (ev.type === 'checkout.session.completed') {

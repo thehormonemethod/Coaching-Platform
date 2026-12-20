@@ -86,16 +86,21 @@ export async function stripe(path: string, params: Record<string, string> = {}, 
 }
 
 /** Checks a webhook really came from Stripe. */
-export function stripeSigned(raw: string, header: string | null) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET
-  if (!secret || !header) return false
+/** Checks a Stripe webhook really came from Stripe. Returns '' when it did, otherwise the reason. */
+export function stripeSignatureProblem(raw: string, header: string | null) {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim()
+  if (!secret) return 'STRIPE_WEBHOOK_SECRET is missing in Netlify'
+  if (!secret.startsWith('whsec_')) return 'STRIPE_WEBHOOK_SECRET in Netlify should start with whsec_ (the endpoint signing secret)'
+  if (!header) return 'No Stripe-Signature header'
   const parts = Object.fromEntries(header.split(',').map((p) => p.split('=') as [string, string]))
   const t = Number(parts.t)
-  if (!t || Math.abs(Date.now() / 1000 - t) > 600) return false
+  if (!t || Math.abs(Date.now() / 1000 - t) > 600) return 'Signature timestamp too old'
   const sigs = header.split(',').filter((p) => p.startsWith('v1=')).map((p) => p.slice(3))
   const expected = createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex')
-  return sigs.some((s) => s.length === expected.length && timingSafeEqual(Buffer.from(s), Buffer.from(expected)))
+  const ok = sigs.some((s) => s.length === expected.length && timingSafeEqual(Buffer.from(s), Buffer.from(expected)))
+  return ok ? '' : 'Signature does not match: STRIPE_WEBHOOK_SECRET in Netlify is not this endpoint\'s signing secret'
 }
+export const stripeSigned = (raw: string, header: string | null) => stripeSignatureProblem(raw, header) === ''
 
 // ---------------------------------------------------------------- set up a paid client
 /** Creates the client's account and applies everything in their package. Safe to call twice. */
