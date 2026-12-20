@@ -29,12 +29,18 @@ export async function upload(bucket: string, clientId: string, file: File) {
 
 /** Call one of our Netlify functions as the signed-in user. */
 export async function callFn<T = unknown>(name: string, body: unknown): Promise<T> {
-  const { data } = await supabase.auth.getSession()
-  const res = await fetch(`/.netlify/functions/${name}`, {
+  const send = (token: string) => fetch(`/.netlify/functions/${name}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   })
+  const { data } = await supabase.auth.getSession()
+  let res = await send(data.session?.access_token ?? '')
+  if (res.status === 401) {
+    // The saved login can go stale (for example after a hard refresh). Refresh it once and try again.
+    const { data: fresh } = await supabase.auth.refreshSession()
+    if (fresh.session) res = await send(fresh.session.access_token)
+  }
   const json = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(json.error || `Something went wrong (${res.status})`)
   return json as T

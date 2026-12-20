@@ -4,7 +4,8 @@ export default async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405)
   let me: Awaited<ReturnType<typeof caller>>
   try { me = await caller(req) } catch (e) { return json({ error: (e as Error).message }, 500) }
-  if (!me || me.role !== 'coach') return json({ error: 'Only the coach can add clients' }, 403)
+  if (!me) return json({ error: 'Your login has expired. Log out and back in, then try again.' }, 401)
+  if (me.role !== 'coach') return json({ error: 'Only the coach can add clients' }, 403)
   const b = await req.json().catch(() => ({}))
   const email = String(b.email || '').trim().toLowerCase()
   const full_name = String(b.full_name || '').trim()
