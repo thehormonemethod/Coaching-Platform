@@ -54,3 +54,6 @@ export function greeting() {
   const h = new Date().getHours()
   return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'
 }
+
+/** Midnight at the start of today, in the coach's own time zone, as an ISO time. */
+export function startOfTodayIso() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString() }

@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 import { currentProtocols, daysUntil, getClients, lastCheckins, useLoad, weightChanges } from '../lib/data'
 import { Icon } from '../components/ui'
 import type { Checkin, Profile, Task } from '../lib/types'
-import { ago, greeting, isoDay, nice } from '../lib/dates'
+import { ago, greeting, isoDay, nice, startOfTodayIso } from '../lib/dates'
 import { Empty, Loading } from '../components/ui'
 import ClientTable from './ClientTable'
 import AddClient from './AddClient'
@@ -21,7 +21,7 @@ export default function CoachHome() {
       getClients(), lastCheckins(), weightChanges(),
       supabase.from('checkins').select('id, client_id, submitted_at').is('reviewed_at', null).order('submitted_at'),
       supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null).neq('sender_id', profile!.id),
-      supabase.from('tasks').select('*').is('done_at', null).lte('due_date', isoDay()).order('due_date'),
+      supabase.from('tasks').select('*').or(`done_at.is.null,done_at.gte.${startOfTodayIso()}`).lte('due_date', isoDay()).order('due_date'),
       currentProtocols(),
     ])
     return { clients, last, weights, pending: (pending.data ?? []) as Checkin[], unread: unread.count ?? 0, tasks: (tasks.data ?? []) as Task[], protos }
@@ -66,7 +66,7 @@ export default function CoachHome() {
         <Link to="/checkins" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Check-ins to review</p><div className="stat">{data.pending.length}</div></Link>
         <a href="#missed" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Missed check-ins</p><div className="stat">{missed.length}</div></a>
         <div className="card"><p className="kicker">Ending in 14 days</p><div className="stat">{soon.filter((e) => e.days >= 0).length}</div></div>
-        <Link to="/tasks" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Tasks due</p><div className="stat">{data.tasks.length}</div></Link>
+        <Link to="/tasks" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Tasks due</p><div className="stat">{data.tasks.filter((t) => !t.done_at).length}</div></Link>
       </div>
 
       <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', alignItems: 'start' }}>
