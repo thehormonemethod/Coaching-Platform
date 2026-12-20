@@ -757,3 +757,12 @@ begin
 end $$;
 drop trigger if exists protect_intake on public.profiles;
 create trigger protect_intake before update on public.profiles for each row execute function public.protect_intake();
+
+
+-- 008: client agreement, signed before paying
+alter table public.packages add column if not exists agreement text;
+alter table public.invites add column if not exists signed_name text;
+alter table public.invites add column if not exists signed_at timestamptz;
+alter table public.invites add column if not exists signed_ip text;
+alter table public.invites add column if not exists agreement_text text;
+alter table public.invites add column if not exists share_consent boolean not null default false;

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { admin, pushTo } from './shared.mts'
 import { addDaysIso, DEFAULT_DUE_WEEKDAY, onOrAfterWeekday } from '../../src/lib/schedule.ts'
+import { agreementHtml } from '../../src/lib/agreement.ts'
 
 export const token = () => randomBytes(18).toString('hex')
 
@@ -43,7 +44,7 @@ export const button = (href: string, label: string) =>
 export interface Pkg {
   id: string; coach_id: string; name: string; price_label: string | null; stripe_price_id: string | null
   tags: string[]; group_ids: string[]; checkin_every: number; first_checkin_days: number; checkin_form_id: string | null
-  intake_form_ids: string[]; habits: string[]; welcome_message: string | null; email_included: string[]; email_terms: string[]
+  intake_form_ids: string[]; habits: string[]; welcome_message: string | null; email_included: string[]; email_terms: string[]; agreement?: string | null
 }
 
 export function inviteEmail(first: string, pkg: Pkg, payUrl: string) {
@@ -55,9 +56,26 @@ export function inviteEmail(first: string, pkg: Pkg, payUrl: string) {
 <h1 style="font-family:Fraunces,Georgia,serif;font-weight:400;font-size:28px;line-height:1.15;color:#1F2A3C;margin:0 0 14px">Hey ${esc(first)}, I'm so happy you're joining me! 🤎</h1>
 ${pkg.email_included.length ? `<p style="margin:0">Here's what you've signed up for with <b>${esc(pkg.name)}</b>:</p>${list(pkg.email_included)}` : ''}
 ${terms}
-<p style="margin:16px 0 0">Tap below to make your first payment and your app will be ready straight away.</p>
-${button(payUrl, price ? `Join and pay ${price}` : 'Join and pay')}
+<p style="margin:16px 0 0">${pkg.agreement ? 'Tap below to read and sign your coaching agreement, then make your first payment. Your app will be ready straight away.' : 'Tap below to make your first payment and your app will be ready straight away.'}</p>
+${button(payUrl, pkg.agreement ? 'Read, sign and join' : price ? `Join and pay ${price}` : 'Join and pay')}
 <p style="margin:0">Can't wait to get started,<br>Sammie</p>`)
+}
+
+/** The signed agreement, emailed to the client (and a copy to the coach). */
+export function signedCopyEmail(opts: { forCoach: boolean; first: string; pkgName: string; agreement: string; name: string; signedAt: string; email: string; shareConsent: boolean }) {
+  const when = new Date(opts.signedAt).toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', dateStyle: 'long', timeStyle: 'short' })
+  const intro = opts.forCoach
+    ? `<p style="margin:0 0 14px"><b>${esc(opts.name)}</b> (${esc(opts.email)}) signed the ${esc(opts.pkgName)} agreement.</p>`
+    : `<h1 style="font-family:Fraunces,Georgia,serif;font-weight:400;font-size:26px;line-height:1.15;color:#1F2A3C;margin:0 0 12px">Your signed agreement, ${esc(opts.first)} 🤎</h1><p style="margin:0 0 14px">Here's a copy of the coaching agreement you signed, for your records. Keep this email somewhere safe.</p>`
+  return emailLayout(`${intro}
+<div style="border:1px solid #E8E3DF;border-radius:14px;padding:6px 18px 10px;font-size:15px">${agreementHtml(opts.agreement)}</div>
+<div style="background:#F4F1EE;border-radius:12px;padding:14px 16px;margin-top:16px;font-size:15px">
+<div><b>Signed by:</b> ${esc(opts.name)}</div>
+<div><b>Email:</b> ${esc(opts.email)}</div>
+<div><b>Date:</b> ${esc(when)} (Brisbane time)</div>
+<div><b>Agreed to:</b> I've read and agree to this coaching agreement</div>
+<div><b>Sharing results:</b> ${opts.shareConsent ? 'Yes, happy for Sammie to share my results (first name only or no name)' : 'No'}</div>
+</div>`)
 }
 
 export function welcomeEmail(first: string, loginUrl: string) {

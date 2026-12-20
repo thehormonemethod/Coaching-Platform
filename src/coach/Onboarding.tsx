@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { agreementHtml, ONE_TO_ONE_AGREEMENT } from '../lib/agreement'
 import { callFn, supabase } from '../lib/supabase'
 import { useLoad } from '../lib/data'
 import { nice } from '../lib/dates'
@@ -27,7 +28,8 @@ const ONE_TO_ONE: Partial<Package> = {
     'New resources as they are created',
     'Access to any challenges I run',
   ],
-  email_terms: ['$87.50 a week, taken automatically', '3 month minimum', '30 days notice to cancel after that'],
+  email_terms: ['$87.50 a week, taken automatically', '12 week minimum', '30 days notice to cancel after that'],
+  agreement: ONE_TO_ONE_AGREEMENT,
   welcome_message: "Hey lovely, welcome in! 🤎\n\nYour app is all set up. Start with your intake forms so I can get to know you, then have a look at the App Tutorials in your Library.\n\nYour first check-in is in 2 weeks, then every 2 weeks after that. Any questions, message me here.",
 }
 
@@ -45,6 +47,7 @@ export default function Onboarding() {
   const [selId, setSelId] = useState('')
   const [inviting, setInviting] = useState(false)
   const [msg, setMsg] = useState('')
+  const [viewing, setViewing] = useState<string | null>(null)
   if (!data) return <Loading />
   const sel = data.packages.find((p) => p.id === selId) ?? data.packages[0]
 
@@ -89,6 +92,11 @@ export default function Onboarding() {
                   {i.status === 'sent' && <button className="btn ghost sm" onClick={() => resend(i)}>Resend</button>}
                   {i.status === 'sent' && <button className="btn ghost sm" onClick={() => cancel(i)}>Cancel</button>}
                 </span>}
+                {i.signed_at && <div className="small muted" style={{ flexBasis: '100%' }}>
+                  Signed by {i.signed_name} on {nice(i.signed_at, { day: 'numeric', month: 'short', year: 'numeric' })}{i.share_consent ? ' · happy to share results' : ''}
+                  {' · '}<button style={{ all: 'unset', cursor: 'pointer', color: 'var(--berry)', fontWeight: 600 }} onClick={() => setViewing(viewing === i.id ? null : i.id)}>{viewing === i.id ? 'Hide agreement' : 'View agreement'}</button>
+                  {viewing === i.id && i.agreement_text && <div className="soft" style={{ marginTop: 8, color: 'var(--ink)' }} dangerouslySetInnerHTML={{ __html: agreementHtml(i.agreement_text) }} />}
+                </div>}
                 {i.error && <div className="error small" style={{ flexBasis: '100%' }}>{i.error}</div>}
               </div>
             ))}
@@ -135,6 +143,7 @@ function PackageEditor({ pkg, forms, groups, onSaved }: { pkg: Package; forms: C
       tags: p.tags, group_ids: p.group_ids, checkin_every: p.checkin_every, first_checkin_days: p.first_checkin_days,
       checkin_form_id: p.checkin_form_id, intake_form_ids: p.intake_form_ids, habits: lines(habits),
       welcome_message: p.welcome_message, email_included: lines(included), email_terms: lines(terms),
+      agreement: (p.agreement ?? '').trim() || null,
     }).eq('id', p.id)
     setMsg(error ? error.message : 'Saved'); onSaved()
   }
@@ -189,6 +198,15 @@ function PackageEditor({ pkg, forms, groups, onSaved }: { pkg: Package; forms: C
         <label className="field">Payment terms, one per line<textarea rows={3} value={terms} onChange={(e) => setTerms(e.target.value)} /></label>
       </div>
 
+      <div className="card stack">
+        <div className="between"><h2>Client agreement</h2><span className="small muted">Signed before they can pay</span></div>
+        <p className="small muted" style={{ margin: 0 }}>Clients read this, tick "I've read and agree" and type their name before paying. They're emailed a signed copy, and so are you. Use ## for headings and - for bullet points. Leave it empty to skip this step.</p>
+        <textarea rows={12} value={p.agreement ?? ''} onChange={(e) => setP({ ...p, agreement: e.target.value })} placeholder="Paste your agreement here" />
+        {!p.agreement && <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => setP({ ...p, agreement: ONE_TO_ONE_AGREEMENT })}>Use my 1:1 agreement</button>}
+        {p.agreement && <details><summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>Preview how clients see it</summary><div className="soft" style={{ marginTop: 8 }} dangerouslySetInnerHTML={{ __html: agreementHtml(p.agreement) }} /></details>}
+        <p className="small muted" style={{ margin: 0 }}>People who already signed keep the wording they agreed to.</p>
+      </div>
+
       <div className="row"><button className="btn" onClick={save}>Save package</button><button className="btn ghost" onClick={archive}>Archive</button><span style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</span></div>
     </div>
   )
@@ -221,8 +239,8 @@ function InviteModal({ packages, onClose, onSent }: { packages: Package[]; onClo
             <b>Hey {first}, I'm so happy you're joining me! 🤎</b>
             {pkg.email_included.length > 0 && <div>Here's what you've signed up for with <b>{pkg.name}</b>:<ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>{pkg.email_included.map((i) => <li key={i}>{i}</li>)}</ul></div>}
             {pkg.email_terms.length > 0 && <div style={{ background: '#fff', borderRadius: 12, padding: '10px 14px' }}><b>Payment</b>{pkg.email_terms.map((t) => <div key={t}>{t}</div>)}</div>}
-            <div>Tap below to make your first payment and your app will be ready straight away.</div>
-            <span className="btn sm" style={{ alignSelf: 'flex-start', pointerEvents: 'none' }}>{price ? `Join and pay ${price}` : 'Join and pay'}</span>
+            <div>{pkg.agreement ? 'Tap below to read and sign your coaching agreement, then make your first payment. Your app will be ready straight away.' : 'Tap below to make your first payment and your app will be ready straight away.'}</div>
+            <span className="btn sm" style={{ alignSelf: 'flex-start', pointerEvents: 'none' }}>{pkg.agreement ? 'Read, sign and join' : price ? `Join and pay ${price}` : 'Join and pay'}</span>
             <div>Can't wait to get started,<br />Sammie</div>
           </div>
         )}
