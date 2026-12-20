@@ -22,7 +22,7 @@ export default async () => {
 
     // Skip if they already checked in during the last 6 days
     const since = new Date(now.getTime() - 6 * 86400000).toISOString()
-    const { count } = await admin.from('checkins').select('id', { count: 'exact', head: true }).eq('client_id', c.id).gte('submitted_at', since)
+    const { count } = await admin.from('checkins').select('id', { count: 'exact', head: true }).eq('client_id', c.id).eq('kind', 'checkin').gte('submitted_at', since)
     if (count) continue
 
     const { error } = await admin.from('reminder_log').insert({ client_id: c.id, kind, for_date: localDate })

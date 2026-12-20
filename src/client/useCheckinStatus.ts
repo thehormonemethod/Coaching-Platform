@@ -10,7 +10,7 @@ export async function checkinStatus(p: Profile) {
   const today = isoDay()
   const due = nextDueIso(p, today)
   const windowStart = addDaysIso(due, -6)
-  const { data } = await supabase.from('checkins').select('*').eq('client_id', p.id).order('submitted_at', { ascending: false }).limit(20)
+  const { data } = await supabase.from('checkins').select('*').eq('client_id', p.id).eq('kind', 'checkin').order('submitted_at', { ascending: false }).limit(20)
   const all = (data ?? []) as Checkin[]
   const done = all.some((c) => isoDay(new Date(c.submitted_at)) >= windowStart)
   const following = nextDueIso(p, addDaysIso(due, 1))

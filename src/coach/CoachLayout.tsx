@@ -53,7 +53,8 @@ export default function CoachLayout() {
         {link('/checkins', 'check', 'Check-ins', counts.review)}
         {link('/messages', 'chat', 'Messages', counts.unread)}
         {link('/tasks', 'list', 'Tasks')}
-        {link('/forms', 'form', 'Check-in forms')}
+        {link('/forms', 'form', 'Forms')}
+        {link('/onboarding', 'bolt', 'Onboarding')}
         {link('/settings', 'user', 'Settings')}
         <div className="between" style={{ padding: '20px 14px 6px' }}><span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--muted)' }}>Groups</span><button className="iconbtn" style={{ width: 28, height: 28, color: 'var(--berry)' }} aria-label="New group" onClick={() => setNewGroup(true)}><Icon name="plus" size={16} /></button></div>
         {groups.map((g) => (

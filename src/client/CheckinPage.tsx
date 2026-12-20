@@ -18,7 +18,7 @@ export default function CheckinPage() {
     const status = await checkinStatus(p)
     let form: CheckinForm | null = null
     if (p.checkin_form_id) form = (await supabase.from('checkin_forms').select('*').eq('id', p.checkin_form_id).maybeSingle()).data as CheckinForm | null
-    if (!form) form = (await supabase.from('checkin_forms').select('*').order('is_default', { ascending: false }).order('created_at').limit(1)).data?.[0] as CheckinForm | null
+    if (!form) form = (await supabase.from('checkin_forms').select('*').eq('kind', 'checkin').order('is_default', { ascending: false }).order('created_at').limit(1)).data?.[0] as CheckinForm | null
     return { status, form }
   })
   const [answers, setAnswers] = useState<Record<string, string | number | boolean>>({})

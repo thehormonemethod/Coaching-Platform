@@ -24,11 +24,15 @@ import ChatPage from './client/ChatPage'
 import Me from './client/Me'
 import Train, { DoWorkout } from './client/Train'
 import Food from './client/Food'
+import IntakePage from './client/Intake'
+import Onboarding from './coach/Onboarding'
+import SetPassword from './pages/SetPassword'
 
 function Gate() {
   const { session, profile, loading } = useAuth()
   if (loading) return <div className="center-page"><Loading /></div>
   if (!session) return <Login />
+  if (session.user.user_metadata?.needs_password) return <SetPassword />
   if (!profile) return <div className="center-page"><div className="card stack" style={{ maxWidth: 420 }}><h2>We couldn't find your account</h2><button className="btn" onClick={() => supabase.auth.signOut()}>Log out</button></div></div>
   if (profile.role === 'client' && (!profile.coach_id || profile.status === 'archived')) {
     return <div className="center-page"><div className="card stack" style={{ maxWidth: 420 }}><h2>Your account isn't active</h2><p style={{ margin: 0 }}>Message Sammie and she'll sort it out.</p><button className="btn ghost" onClick={() => supabase.auth.signOut()}>Log out</button></div></div>
@@ -48,6 +52,7 @@ function Gate() {
         <Route path="resources" element={<ResourcesPage />} />
         <Route path="groups/:id" element={<GroupPage />} />
         <Route path="settings" element={<CoachSettings />} />
+        <Route path="onboarding" element={<Onboarding />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Route>
     </Routes>
@@ -63,6 +68,7 @@ function Gate() {
         <Route path="protocols" element={<ProtocolsPage />} />
         <Route path="chat" element={<ChatPage />} />
         <Route path="me" element={<Me />} />
+        <Route path="intake/:id" element={<IntakePage />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Route>
     </Routes>

@@ -11,5 +11,5 @@ Database changes: Sammie runs SQL in the Supabase SQL editor herself; give her a
 
 ## Stack
 React + Vite PWA (`src/`), Supabase (auth, Postgres with RLS, storage), Netlify functions (`netlify/functions`).
-Brand: Sammie Marfell design system (pinks + browns, Fraunces/DM Sans). Australian English, no em dashes in copy.
+Brand: Sammie Marfell design system (greige, white, mauve, navy, beige; pinks retired, browns set aside; Fraunces/DM Sans). Australian English, no em dashes in copy.
 Stages: 1 core (done), 2 workouts/meal plans/nutrition logging, 3 Stripe, onboarding automations, challenges, community.
