@@ -28,6 +28,9 @@ export default async (req: Request) => {
     })
     return new Response(null, { status: 303, headers: { location: String(s.url) } })
   } catch (e) {
-    return page('Something went wrong', `We couldn't open the payment page (${(e as Error).message}). Message Sammie.`)
+    // Keep the technical detail for the coach (shown under the invite), not the client.
+    console.error('checkout failed', (e as Error).message)
+    await admin.from('invites').update({ error: `Payment page didn't open: ${(e as Error).message}` }).eq('id', inv.id)
+    return page('Something went wrong', 'We couldn\'t open the payment page just now. Please try again in a few minutes, or message Sammie and she\'ll sort it out.')
   }
 }
