@@ -2,7 +2,8 @@ import { admin, caller, json } from '../lib/shared.mts'
 
 export default async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405)
-  const me = await caller(req)
+  let me: Awaited<ReturnType<typeof caller>>
+  try { me = await caller(req) } catch (e) { return json({ error: (e as Error).message }, 500) }
   if (!me || me.role !== 'coach') return json({ error: 'Only the coach can add clients' }, 403)
   const b = await req.json().catch(() => ({}))
   const email = String(b.email || '').trim().toLowerCase()
@@ -23,7 +24,10 @@ export default async (req: Request) => {
     role: 'client', coach_id: me.id, full_name,
     plan_name: b.plan_name || null,
     checkin_day: Number.isInteger(b.checkin_day) ? b.checkin_day : 0,
+    checkin_every: [1, 2, 4].includes(b.checkin_every) ? b.checkin_every : 1,
+    checkin_anchor: /^\d{4}-\d{2}-\d{2}$/.test(b.checkin_anchor ?? '') ? b.checkin_anchor : null,
     checkin_form_id: form?.id ?? null,
+    tags: Array.isArray(b.tags) ? b.tags.filter((t: unknown) => typeof t === 'string').slice(0, 10) : [],
   }).eq('id', data.user.id)
   return json({ id: data.user.id })
 }

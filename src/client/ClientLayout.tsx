@@ -23,10 +23,11 @@ export default function ClientLayout() {
       <main><Outlet /></main>
       <div className="tabbar"><nav aria-label="Main">
         {tab('/', 'home', 'Home')}
+        {tab('/train', 'dumbbell', 'Train')}
+        {tab('/food', 'leaf', 'Food')}
         {tab('/checkin', 'check', 'Check-in')}
-        {tab('/protocols', 'doc', 'Protocols')}
+        {tab('/protocols', 'doc', 'Library')}
         {tab('/chat', 'chat', 'Chat', unread)}
-        {tab('/me', 'user', 'Me')}
       </nav></div>
     </div>
   )

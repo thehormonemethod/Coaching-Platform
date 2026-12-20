@@ -31,3 +31,11 @@ export const METRICS: { key: string; label: string; unit: string }[] = [
   { key: 'thigh', label: 'Thigh', unit: 'cm' },
   { key: 'sleep', label: 'Sleep', unit: 'hrs' },
 ]
+
+/** Client tags Sammie uses. Archived is a status, shown as a tag too. */
+export const CLIENT_TAGS = ['Online', '30 Day Reset']
+export const TAG_COLOURS: Record<string, [string, string]> = {
+  Online: ['var(--petal)', 'var(--plum)'],
+  '30 Day Reset': ['var(--cream)', 'var(--chocolate)'],
+  Archived: ['var(--beige)', 'var(--espresso)'],
+}

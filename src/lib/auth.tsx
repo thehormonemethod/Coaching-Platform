@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Profile } from './types'
@@ -10,11 +10,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const profileRef = useRef<Profile | null>(null)
+  profileRef.current = profile
 
   async function load(s: Session | null) {
+    if (!s) { setSession(null); setProfile(null); setLoading(false); return }
+    // Keep the loading screen up until the profile is in, so "can't find your account" never flashes
+    if (!profileRef.current || profileRef.current.id !== s.user.id) setLoading(true)
+    let { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
+    if (!data) { await new Promise((r) => setTimeout(r, 800)); ({ data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()) }
     setSession(s)
-    if (!s) { setProfile(null); setLoading(false); return }
-    const { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).single()
     setProfile(data as Profile | null)
     setLoading(false)
     supabase.from('profiles').update({ last_active_at: new Date().toISOString() }).eq('id', s.user.id).then(() => {})
@@ -23,7 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => load(data.session))
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') load(s)
+      // Run outside the auth callback: querying inside it can stall supabase-js
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') setTimeout(() => load(s), 0)
       else setSession(s)
     })
     return () => sub.subscription.unsubscribe()

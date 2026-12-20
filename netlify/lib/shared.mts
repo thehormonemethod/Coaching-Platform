@@ -12,9 +12,12 @@ export const json = (body: unknown, status = 200) => new Response(JSON.stringify
 export async function caller(req: Request) {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
   if (!token) return null
-  const { data } = await admin.auth.getUser(token)
+  if (!url || !service) throw new Error('The app is missing its Supabase secret key in Netlify (SUPABASE_SERVICE_ROLE_KEY)')
+  const { data, error: authError } = await admin.auth.getUser(token)
+  if (authError) console.error('getUser failed', authError.message)
   if (!data.user) return null
-  const { data: profile } = await admin.from('profiles').select('*').eq('id', data.user.id).single()
+  const { data: profile, error } = await admin.from('profiles').select('*').eq('id', data.user.id).single()
+  if (error) throw new Error(`Couldn't read your profile: ${error.message}`)
   return profile as { id: string; role: 'coach' | 'client'; coach_id: string | null; full_name: string } | null
 }
 
