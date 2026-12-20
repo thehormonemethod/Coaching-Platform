@@ -40,7 +40,7 @@ export default function CoachHome() {
   const today = isoDay()
   const missed = active.flatMap((c) => {
     const last = data.last[c.id]
-    const m = missedSince(c, today, last ? [isoDay(new Date(last.submitted_at))] : [], c.start_date ?? isoDay(new Date(c.created_at)))
+    const m = missedSince(c, today, last ? [isoDay(new Date(last.submitted_at))] : [], c.start_date ?? isoDay(new Date(c.created_at)), new Date().getHours())
     return m ? [{ client: c, ...m }] : []
   }).sort((a, b) => b.days - a.days)
   async function nudge(c: Profile) {

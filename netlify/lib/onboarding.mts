@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { admin, pushTo } from './shared.mts'
-import { addDaysIso } from '../../src/lib/schedule.ts'
+import { addDaysIso, DEFAULT_DUE_WEEKDAY, onOrAfterWeekday } from '../../src/lib/schedule.ts'
 
 export const token = () => randomBytes(18).toString('hex')
 
@@ -128,7 +128,8 @@ export async function setUpClient(inviteId: string, stripeIds: { customer?: stri
   }
 
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' })
-  const anchor = addDaysIso(today, pkg?.first_checkin_days ?? 14)
+  // First check-in lands on a Wednesday (opens Monday), as close to first_checkin_days after joining as possible.
+  const anchor = onOrAfterWeekday(addDaysIso(today, (pkg?.first_checkin_days ?? 14) - 3), DEFAULT_DUE_WEEKDAY)
   let formId = pkg?.checkin_form_id ?? null
   if (!formId) formId = (await admin.from('checkin_forms').select('id').eq('coach_id', coachId).eq('is_default', true).limit(1).maybeSingle()).data?.id ?? null
   await admin.from('profiles').update({
