@@ -25,8 +25,13 @@ export default async (req: Request) => {
 
   if (ev.type === 'invoice.payment_failed' || ev.type === 'customer.subscription.deleted') {
     const sub = String(ev.type === 'invoice.payment_failed' ? ((o.parent as { subscription_details?: { subscription?: string } } | undefined)?.subscription_details?.subscription ?? o.subscription ?? '') : o.id)
-    const { data: inv } = await admin.from('invites').select('*').eq('stripe_subscription_id', sub).maybeSingle()
-    if (inv) await coachTask(inv.coach_id, inv.client_id, ev.type === 'invoice.payment_failed' ? `${inv.full_name}'s payment didn't go through` : `${inv.full_name}'s payments have stopped (subscription cancelled)`)
+    const { data: inv, error } = await admin.from('invites').select('*').eq('stripe_subscription_id', sub).limit(1).maybeSingle()
+    if (error) return new Response(`Couldn't look up the invite: ${error.message}`, { status: 500 })
+    if (!inv) return new Response(`ok, but no invite has subscription ${sub}, so no task was added`)
+    try {
+      await coachTask(inv.coach_id, inv.client_id, ev.type === 'invoice.payment_failed' ? `${inv.full_name}'s payment didn't go through` : `${inv.full_name}'s payments have stopped (subscription cancelled)`)
+    } catch (e) { return new Response((e as Error).message, { status: 500 }) }
+    return new Response(`ok, task added for ${inv.full_name}`)
   }
   return new Response('ok')
 }

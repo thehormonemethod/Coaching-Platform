@@ -159,5 +159,6 @@ export async function setUpClient(inviteId: string, stripeIds: { customer?: stri
 }
 
 export async function coachTask(coachId: string, clientId: string | null, title: string) {
-  await admin.from('tasks').insert({ coach_id: coachId, client_id: clientId, title, due_date: new Date().toISOString().slice(0, 10) })
+  const { error } = await admin.from('tasks').insert({ coach_id: coachId, client_id: clientId, title, due_date: new Date().toISOString().slice(0, 10) })
+  if (error) throw new Error(`Couldn't add the task: ${error.message}`)
 }
