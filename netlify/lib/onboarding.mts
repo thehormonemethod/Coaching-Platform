@@ -5,7 +5,8 @@ import { addDaysIso } from '../../src/lib/schedule.ts'
 export const token = () => randomBytes(18).toString('hex')
 
 /** The live site address, for links in emails. */
-export const siteUrl = (req?: Request) => process.env.URL || (req ? new URL(req.url).origin : '')
+/** The address the request came in on, so a test link's emails point back at the test link. Falls back to the main site. */
+export const siteUrl = (req?: Request) => (req ? new URL(req.url).origin : '') || process.env.URL || ''
 
 const FROM = () => process.env.EMAIL_FROM || 'Sammie Marfell <sammie@thehormonemethod.com.au>'
 
