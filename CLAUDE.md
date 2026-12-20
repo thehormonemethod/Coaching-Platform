@@ -13,3 +13,10 @@ Database changes: Sammie runs SQL in the Supabase SQL editor herself; give her a
 React + Vite PWA (`src/`), Supabase (auth, Postgres with RLS, storage), Netlify functions (`netlify/functions`).
 Brand: Sammie Marfell design system (greige, white, mauve, navy, beige; pinks retired, browns set aside; Fraunces/DM Sans). Australian English, no em dashes in copy.
 Stages: 1 core (done), 2 workouts/meal plans/nutrition logging, 3 Stripe, onboarding automations, challenges, community.
+
+## Netlify environment variables (values live only in Netlify, never in chat or code)
+- VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+- VAPID_PUBLIC_KEY / VITE_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (push notifications)
+- RESEND_API_KEY (invite and welcome emails from sammie@thehormonemethod.com.au; optional EMAIL_FROM, REPLY_TO_EMAIL)
+- STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (webhook: /.netlify/functions/stripe-webhook, events checkout.session.completed, invoice.payment_failed, customer.subscription.deleted)
+New variables only take effect after the next deploy.
