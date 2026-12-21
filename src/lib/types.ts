@@ -55,10 +55,11 @@ export interface Package {
   id: string; coach_id: string; name: string; description: string | null; price_label: string | null; stripe_price_id: string | null
   tags: string[]; group_ids: string[]; checkin_every: number; first_checkin_days: number; checkin_form_id: string | null
   intake_form_ids: string[]; habits: string[]; welcome_message: string | null; email_included: string[]; email_terms: string[]
-  archived: boolean; created_at: string
+  agreement: string | null; archived: boolean; created_at: string
 }
 export interface Invite {
   id: string; coach_id: string; package_id: string | null; full_name: string; email: string; token: string
   status: 'sent' | 'paid' | 'set_up' | 'cancelled' | 'failed'; error: string | null; client_id: string | null
   sent_at: string; paid_at: string | null; created_at: string
+  signed_name: string | null; signed_at: string | null; agreement_text: string | null; share_consent: boolean
 }
