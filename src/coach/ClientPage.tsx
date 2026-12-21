@@ -29,12 +29,20 @@ export default function ClientPage() {
     const { data } = await supabase.from('profiles').select('*').eq('id', id!).single()
     return data as Profile
   }, [id])
+  const [side, setSide] = useState<Side>(null)
   if (!client) return <Loading />
   return (
-    <div className="wrap">
+    <div className={'wrap' + (side ? ' with-side' : '')}>
       <div className="between">
         <div className="row"><Avatar name={client.full_name} path={client.avatar_path} /><h1 style={{ fontSize: 32 }}>{client.full_name}</h1></div>
-        <Link to="/clients" className="btn ghost sm">All clients</Link>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {(['chat', 'tasks', 'notes'] as const).map((k) => (
+            <button key={k} className={'btn ghost sm' + (side === k ? ' on' : '')} aria-pressed={side === k} onClick={() => setSide(side === k ? null : k)}>
+              <Icon name={k === 'chat' ? 'chat' : k === 'tasks' ? 'check' : 'doc'} size={18} /> {k === 'chat' ? 'Chat' : k === 'tasks' ? 'Tasks' : 'Notes'}
+            </button>
+          ))}
+          <Link to="/clients" className="btn ghost sm">All clients</Link>
+        </div>
       </div>
       <nav className="tabs" aria-label="Client sections">
         {TABS.map(([k, label]) => <NavLink key={k} end to={`/clients/${id}${k ? '/' + k : ''}`}>{label}</NavLink>)}
@@ -49,31 +57,80 @@ export default function ClientPage() {
       {tab === 'progress' && <Progress c={client} />}
       {tab === 'tasks' && <ClientTasks c={client} />}
       {tab === 'settings' && <Settings c={client} onSaved={reload} />}
-      {tab !== 'messages' && <ChatDock c={client} />}
+      {side && <SidePanel c={client} kind={side} onClose={() => setSide(null)} />}
     </div>
   )
 }
 
-/** Pop-out chat that sits over any client page, so you can read and message at the same time. */
-function ChatDock({ c }: { c: Profile }) {
+type Side = 'chat' | 'tasks' | 'notes' | null
+
+/** Chat, tasks and private notes that slide out on the right, so you can use them beside any client tab. */
+function SidePanel({ c, kind, onClose }: { c: Profile; kind: Exclude<Side, null>; onClose: () => void }) {
   const { profile } = useAuth()
-  const nav = useNavigate()
-  const [open, setOpen] = useState(false)
   const first = c.full_name.split(' ')[0]
-  if (!open) return (
-    <button className="btn" style={{ position: 'fixed', right: 28, bottom: 28, minHeight: 52, zIndex: 15 }} onClick={() => setOpen(true)}>
-      <Icon name="chat" /> Message {first}
-    </button>
-  )
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  const title = kind === 'chat' ? `Chat with ${first}` : kind === 'tasks' ? 'Tasks' : 'Notes'
   return (
-    <div role="dialog" aria-label={`Chat with ${first}`} style={{ position: 'fixed', right: 24, bottom: 24, width: 'min(400px, calc(100vw - 48px))', height: 'min(640px, calc(100vh - 48px))', background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 'var(--r)', display: 'flex', flexDirection: 'column', zIndex: 15, overflow: 'hidden', boxShadow: '0 12px 40px rgba(26,34,50,.12)' }}>
-      <div className="row" style={{ padding: '12px 14px', borderBottom: '1px solid var(--rose)' }}>
-        <Avatar name={c.full_name} path={c.avatar_path} />
-        <span style={{ flex: 1, fontFamily: 'var(--serif)', fontSize: 20 }}>{first}</span>
-        <button className="iconbtn" aria-label="Open full messages" onClick={() => nav(`/clients/${c.id}/messages`)}><Icon name="expand" size={18} /></button>
-        <button className="iconbtn" aria-label="Close chat" onClick={() => setOpen(false)}><Icon name="x" size={18} /></button>
+    <aside className="side-dock" aria-label={title}>
+      <div className="side-head">
+        <Icon name={kind === 'chat' ? 'chat' : kind === 'tasks' ? 'check' : 'doc'} size={20} />
+        <h2 style={{ flex: 1 }}>{title}</h2>
+        <button className="iconbtn" aria-label="Close" onClick={onClose}><Icon name="x" size={18} /></button>
       </div>
-      <div style={{ flex: 1, minHeight: 0 }}><Chat clientId={c.id} meId={profile!.id} placeholder={`Message ${first}`} compact /></div>
+      <div className="side-body">
+        {kind === 'chat' && <Chat clientId={c.id} meId={profile!.id} placeholder={`Message ${first}`} compact />}
+        {kind === 'tasks' && <SideTasks c={c} />}
+        {kind === 'notes' && <SideNotes c={c} />}
+      </div>
+    </aside>
+  )
+}
+
+function SideTasks({ c }: { c: Profile }) {
+  const { data, reload } = useLoad(async () => {
+    const { data } = await supabase.from('tasks').select('*').eq('client_id', c.id).order('done_at', { nullsFirst: true }).order('due_date')
+    return (data ?? []) as Task[]
+  }, [c.id])
+  return (
+    <div className="stack" style={{ padding: 20 }}>
+      <AddTask clients={[c]} clientId={c.id} onAdded={reload} />
+      {data ? <TaskList tasks={data} clients={[c]} onChange={reload} showClient={false} /> : <Loading />}
+    </div>
+  )
+}
+
+function SideNotes({ c }: { c: Profile }) {
+  const { data } = useLoad(async () => {
+    const { data } = await supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false })
+    return (data ?? []) as Note[]
+  }, [c.id])
+  const [notes, setNotes] = useState<Note[]>([])
+  const [draft, setDraft] = useState('')
+  useEffect(() => { if (data) setNotes(data) }, [data])
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    if (!draft.trim()) return
+    const { data: n } = await supabase.from('coach_notes').insert({ client_id: c.id, body: draft.trim() }).select().single()
+    if (n) setNotes([n as Note, ...notes]); setDraft('')
+  }
+  async function del(n: Note) { await supabase.from('coach_notes').delete().eq('id', n.id); setNotes(notes.filter((x) => x.id !== n.id)) }
+  return (
+    <div className="stack" style={{ padding: 20 }}>
+      <div className="small muted">Only you see these.</div>
+      <form onSubmit={add} className="stack">
+        <label className="hide" htmlFor="side-note">New note</label>
+        <textarea id="side-note" rows={3} placeholder={`Write a note about ${c.full_name.split(' ')[0]}`} value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <button className="btn sm" style={{ alignSelf: 'flex-end' }}>Add note</button>
+      </form>
+      {!data ? <Loading /> : notes.length === 0 ? <Empty>No notes yet</Empty> : notes.map((n) => (
+        <div key={n.id} className="soft row" style={{ alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{n.body}<div className="small muted">{nice(n.created_at)}</div></div>
+          <button className="iconbtn" aria-label="Delete note" onClick={() => del(n)}><Icon name="trash" size={18} /></button>
+        </div>
+      ))}
     </div>
   )
 }
