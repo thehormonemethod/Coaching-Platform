@@ -448,6 +448,9 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
   const [forms, setForms] = useState<CheckinForm[]>([])
   const [msg, setMsg] = useState('')
   const [pw, setPw] = useState('')
+  const [confirmName, setConfirmName] = useState('')
+  const navigate = useNavigate()
+  const first = c.full_name.split(' ')[0]
   useEffect(() => { supabase.from('checkin_forms').select('*').order('created_at').then(({ data }) => setForms((data ?? []) as CheckinForm[])) }, [])
   const set = (k: string, v: unknown) => setF({ ...f, [k]: v })
   async function save(e: React.FormEvent) {
@@ -459,6 +462,14 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
       timezone: f.timezone, tags: f.tagText.split(',').map((t) => t.trim()).filter(Boolean),
     }).eq('id', c.id)
     setMsg(error ? error.message : 'Saved'); if (!error) onSaved()
+  }
+  async function setStatus(status: string) {
+    const { error } = await supabase.from('profiles').update({ status }).eq('id', c.id)
+    if (error) { setMsg(error.message); return }
+    setF({ ...f, status: status as Profile['status'] }); setMsg(status === 'archived' ? `${first} is archived. She can't log in to check in, and her history is kept.` : status === 'paused' ? `${first} is paused.` : `${first} is active again.`); onSaved()
+  }
+  async function del() {
+    try { await callFn('delete-client', { client_id: c.id }); navigate('/clients') } catch (e) { setMsg((e as Error).message) }
   }
   async function resetPw() {
     try { await callFn('reset-password', { client_id: c.id, password: pw }); setMsg(`Password changed. Let ${c.full_name.split(' ')[0]} know the new one.`); setPw('') } catch (e) { setMsg((e as Error).message) }
@@ -501,6 +512,22 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
         <div className="small">Email: <b>{c.email}</b></div>
         <label className="field">Set a new password for her<input value={pw} minLength={8} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" /></label>
         <button className="btn ghost" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 8} onClick={resetPw}>Change password</button>
+        <h2 style={{ marginTop: 16 }}>Pause, archive or delete</h2>
+        <div className="small">Right now: {statusPill(f.status)}</div>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          {f.status !== 'active' && <button className="btn ghost" onClick={() => setStatus('active')}>{f.status === 'archived' ? 'Restore' : 'Make active'}</button>}
+          {f.status === 'active' && <button className="btn ghost" onClick={() => setStatus('paused')}>Pause</button>}
+          {f.status !== 'archived' && <button className="btn ghost" onClick={() => setStatus('archived')}>Archive</button>}
+        </div>
+        <div className="small">Archived clients move to the Archived filter on your client list. Their history is kept and you can restore them any time.</div>
+        {f.status === 'archived' && (
+          <div className="stack" style={{ marginTop: 8, padding: 14, borderRadius: 14, background: 'var(--soft, #F4F1EE)' }}>
+            <b>Delete permanently</b>
+            <div className="small">This removes {first}'s login and all her check-ins, photos, messages and logs. It can't be undone. Type <b>{first}</b> to confirm.</div>
+            <label className="field">First name<input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} placeholder={first} /></label>
+            <button className="btn ghost" style={{ alignSelf: 'flex-start' }} disabled={confirmName.trim().toLowerCase() !== first.toLowerCase()} onClick={del}>Delete {first} permanently</button>
+          </div>
+        )}
       </div>
     </div>
   )
