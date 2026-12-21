@@ -24,6 +24,7 @@ label.tick input{width:20px;height:20px;margin-top:3px;accent-color:#7E6478;flex
 .name{display:block;font-weight:600;margin:6px 0 6px}
 input[type=text]{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:12px 14px;border:1px solid #C8B6C2;border-radius:12px;background:#FAF8F6}
 button{margin-top:16px;width:100%;border:0;border-radius:99px;background:#7E6478;color:#fff;font:inherit;font-weight:600;font-size:17px;padding:14px}
+button:active{transform:scale(.98)}button:disabled{background:#B8A9B4;cursor:wait}
 .muted{color:#6E6670;font-size:14px}
 .err{background:#EAE2E7;border-radius:12px;padding:10px 14px;margin-bottom:12px;color:#1F2A3C}
 </style></head><body><div class="wrap">
@@ -40,7 +41,7 @@ ${err ? `<div class="err">${escH(err)}</div>` : ''}
 <input id="nm" type="text" name="name" required autocomplete="name" placeholder="${escH(inv.full_name)}">
 <button type="submit">Sign and continue to payment</button>
 <p class="muted" style="margin:10px 0 0;text-align:center">Next you'll pay securely with Stripe.</p>
-</form></div></body></html>`
+</form></div><script>document.querySelector('form').addEventListener('submit',function(){var b=this.querySelector('button');b.disabled=true;b.textContent='Signing, taking you to payment…'})</script></body></html>`
   return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
 }
 
