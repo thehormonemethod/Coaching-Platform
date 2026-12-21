@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import NewClient from './NewClient'
 import { agreementHtml, ONE_TO_ONE_AGREEMENT } from '../lib/agreement'
 import { callFn, supabase } from '../lib/supabase'
 import { useLoad } from '../lib/data'
 import { nice } from '../lib/dates'
 import { CLIENT_TAGS } from '../lib/defaults'
 import type { CheckinForm, Invite, Package } from '../lib/types'
-import { Empty, Loading, Modal } from '../components/ui'
+import { Empty, Loading } from '../components/ui'
 
 const STATUS: Record<Invite['status'], [string, string]> = {
   sent: ['Waiting to pay', 'var(--beige)'],
@@ -117,7 +118,7 @@ export default function Onboarding() {
         </div>
         {sel && <PackageEditor key={sel.id} pkg={sel} forms={data.forms} groups={data.groups} onSaved={reload} />}
       </div>
-      {inviting && <InviteModal packages={data.packages} onClose={() => setInviting(false)} onSent={(m) => { setInviting(false); setMsg(m); reload() }} />}
+      {inviting && <NewClient onClose={() => setInviting(false)} onDone={(m) => { setInviting(false); setMsg(m); reload() }} />}
     </div>
   )
 }
@@ -209,45 +210,5 @@ function PackageEditor({ pkg, forms, groups, onSaved }: { pkg: Package; forms: C
 
       <div className="row"><button className="btn" onClick={save}>Save package</button><button className="btn ghost" onClick={archive}>Archive</button><span style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</span></div>
     </div>
-  )
-}
-
-function InviteModal({ packages, onClose, onSent }: { packages: Package[]; onClose: () => void; onSent: (m: string) => void }) {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [pkgId, setPkgId] = useState(packages[0]?.id ?? '')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  const pkg = packages.find((p) => p.id === pkgId)
-  const first = name.trim().split(' ')[0] || 'lovely'
-  const price = (pkg?.price_label || '').match(/\$[\d.,]+/)?.[0]
-
-  async function send(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr('')
-    try { await callFn('send-invite', { full_name: name, email, package_id: pkgId }); onSent(`Invite sent to ${name.trim()} 🤎`) } catch (e) { setErr((e as Error).message); setBusy(false) }
-  }
-  return (
-    <Modal title="Invite someone to join" onClose={onClose}>
-      <form className="stack" onSubmit={send}>
-        <p className="small muted" style={{ margin: 0 }}>They get your welcome email with the payment link. Once they pay, everything in the package is set up and their login arrives.</p>
-        <label className="field">Name<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field">Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <div className="field">Package<div className="chips">{packages.map((p) => <button key={p.id} type="button" className={`chip ${p.id === pkgId ? 'on' : ''}`} aria-pressed={p.id === pkgId} onClick={() => setPkgId(p.id)}>{p.name}</button>)}</div></div>
-        {pkg && (
-          <div className="soft stack" style={{ gap: 8 }}>
-            <span className="small muted">Email preview</span>
-            <b>Hey {first}, I'm so happy you're joining me! 🤎</b>
-            {pkg.email_included.length > 0 && <div>Here's what you've signed up for with <b>{pkg.name}</b>:<ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>{pkg.email_included.map((i) => <li key={i}>{i}</li>)}</ul></div>}
-            {pkg.email_terms.length > 0 && <div style={{ background: '#fff', borderRadius: 12, padding: '10px 14px' }}><b>Payment</b>{pkg.email_terms.map((t) => <div key={t}>{t}</div>)}</div>}
-            <div>{pkg.agreement ? 'Tap below to read and sign your coaching agreement, then make your first payment. Your app will be ready straight away.' : 'Tap below to make your first payment and your app will be ready straight away.'}</div>
-            <span className="btn sm" style={{ alignSelf: 'flex-start', pointerEvents: 'none' }}>{pkg.agreement ? 'Read, sign and join' : price ? `Join and pay ${price}` : 'Join and pay'}</span>
-            <div>Can't wait to get started,<br />Sammie</div>
-          </div>
-        )}
-        {pkg && !pkg.stripe_price_id && <div className="error small">Add the Stripe Price ID to {pkg.name} before sending.</div>}
-        {err && <div className="error">{err}</div>}
-        <div className="row" style={{ justifyContent: 'flex-end' }}><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn" disabled={busy || !pkg?.stripe_price_id}>{busy ? 'Sending…' : 'Send invite'}</button></div>
-      </form>
-    </Modal>
   )
 }

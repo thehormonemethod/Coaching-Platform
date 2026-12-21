@@ -127,3 +127,32 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .attn-tile { display: flex; align-items: center; gap: 14px; padding: 14px 8px; margin: 0 -8px; border-radius: 14px; color: var(--muted); font-size: 14px; text-decoration: none; }
 .attn-tile:hover { background: var(--blush); color: var(--muted); }
 .attn-tile b { display: block; font-size: 26px; font-weight: 600; line-height: 1.1; color: var(--ink); }
+
+/* Side panel (Add a client) */
+.panel-back { position: fixed; inset: 0; background: rgba(26, 34, 50, .35); z-index: 30; display: flex; justify-content: flex-end; }
+.panel { background: #fff; width: min(680px, 100%); height: 100%; display: flex; flex-direction: column; gap: 18px; padding: 28px 32px 0; box-shadow: -12px 0 40px rgba(26, 34, 50, .12); animation: slidein .2s ease-out; }
+@keyframes slidein { from { transform: translateX(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+.panel-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding-bottom: 24px; }
+.panel-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 0 24px; border-top: 1px solid #EFEAEC; }
+.stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 16px; background: var(--blush); }
+.stepper button { display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: none; border-radius: 12px; padding: 10px 6px; font: 500 14px var(--sans); color: var(--muted); cursor: pointer; }
+.stepper button span { width: 24px; height: 24px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: #fff; color: var(--muted); flex: none; }
+.stepper button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(26, 34, 50, .08); }
+.stepper button.on span { background: var(--plum); color: #fff; }
+.stepper button:disabled { cursor: default; opacity: .6; }
+.form-box { border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.form-row { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.form-row:first-child { border-top: 0; }
+.form-row > span { width: 110px; flex: none; color: var(--muted); }
+.form-row input { flex: 1; min-width: 0; }
+.pick { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; font: inherit; color: inherit; cursor: pointer; }
+.pick.on { border-color: var(--berry); background: var(--paper); }
+.dot-radio { width: 20px; height: 20px; border-radius: 99px; border: 2px solid var(--pink); flex: none; box-sizing: border-box; }
+.pick.on .dot-radio { border: 6px solid var(--berry); }
+.ov { border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.ov-row { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-top: 1px solid var(--line); }
+.ov-row:first-child { border-top: 0; }
+.ov-icon { width: 38px; height: 38px; border-radius: 99px; background: #fff; color: var(--berry); display: flex; align-items: center; justify-content: center; flex: none; }
+.linkbtn { border: 0; background: none; font: 600 15px var(--sans); color: var(--berry); cursor: pointer; padding: 4px; align-self: center; }
+.toast { background: var(--plum); color: #fff; border-radius: 14px; padding: 12px 16px; font-weight: 600; cursor: pointer; }
+@media (max-width: 600px) { .panel { padding: 20px 18px 0; } .stepper button { font-size: 0; gap: 0 } .stepper button span { font-size: 13px } .form-row { flex-direction: column; align-items: stretch; gap: 6px } .form-row > span { width: auto } }

@@ -9,12 +9,13 @@ import type { Checkin, Profile, Task } from '../lib/types'
 import { ago, greeting, isoDay, nice, startOfTodayIso } from '../lib/dates'
 import { Empty, Loading } from '../components/ui'
 import ClientTable from './ClientTable'
-import AddClient from './AddClient'
+import NewClient from './NewClient'
 import TaskList from './TaskList'
 
 export default function CoachHome() {
   const { profile } = useAuth()
   const [adding, setAdding] = useState(false)
+  const [note, setNote] = useState('')
   const [nudged, setNudged] = useState<string[]>([])
   const { data, reload } = useLoad(async () => {
     const [clients, last, weights, pending, unread, tasks, protos] = await Promise.all([
@@ -53,6 +54,7 @@ export default function CoachHome() {
 
   return (
     <div className="wrap">
+      {note && <div className="toast" role="status" onClick={() => setNote('')}>{note}</div>}
       <div className="between" style={{ alignItems: 'flex-end' }}>
         <div>
           <p className="kicker">{nice(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -112,7 +114,7 @@ export default function CoachHome() {
         <div className="between" style={{ marginBottom: 8 }}><h2>Your clients</h2><Link to="/clients" className="small">See all</Link></div>
         <ClientTable clients={active} last={data.last} weights={data.weights} protos={data.protos} />
       </div>
-      {adding && <AddClient onClose={() => setAdding(false)} onAdded={reload} />}
+      {adding && <NewClient onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); setNote(m); reload() }} />}
     </div>
   )
 }

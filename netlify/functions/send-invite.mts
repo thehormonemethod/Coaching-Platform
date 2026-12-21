@@ -1,5 +1,5 @@
 import { admin, caller, json } from '../lib/shared.mts'
-import { inviteEmail, sendEmail, siteUrl, token, type Pkg } from '../lib/onboarding.mts'
+import { inviteEmail, sendEmail, setUpClient, siteUrl, token, type Pkg } from '../lib/onboarding.mts'
 
 /** Coach invites someone: saves the invite and emails them the package payment link. Also resends. */
 export default async (req: Request) => {
@@ -28,6 +28,14 @@ export default async (req: Request) => {
 
   const { data: pkg } = await admin.from('packages').select('*').eq('id', inv!.package_id).eq('coach_id', me.id).maybeSingle() as { data: Pkg | null }
   if (!pkg) return json({ error: 'Choose a package first' }, 400)
+  // Already paying another way (e.g. moving from another app): set them up now and send their login.
+  if (b.skip_payment && !b.resend_id) {
+    try { await setUpClient(String(inv!.id), {}, siteUrl(req)) } catch (e) {
+      await admin.from('invites').update({ error: (e as Error).message }).eq('id', inv!.id)
+      return json({ error: (e as Error).message }, 500)
+    }
+    return json({ id: inv!.id, set_up: true })
+  }
   if (!pkg.stripe_price_id) return json({ error: `Add the Stripe Price ID to ${pkg.name} first` }, 400)
   const payUrl = `${siteUrl(req)}/.netlify/functions/pay?i=${inv!.id}&t=${inv!.token}`
   try {
