@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { signedUrl, supabase } from '../lib/supabase'
 import { useLoad } from '../lib/data'
-import { BOOK_COLOURS, type Recipe, type RecipeBook } from '../lib/food'
+import { BOOK_COLOURS, MEALS, recipeMacros, videoLabel, type Recipe, type RecipeBook } from '../lib/food'
+import { isoDay } from '../lib/dates'
+import { useAuth } from '../lib/auth'
 import { Empty, Icon, Loading, Modal, useSigned } from './ui'
 import { MacroRow } from './FoodAdd'
 
@@ -17,6 +19,7 @@ export function BookCover({ b, onClick, small }: { b: RecipeBook; onClick?: () =
 
 /** A recipe book opened by a client (read only): its PDF and/or recipes. */
 export function BookView({ b, onClose }: { b: RecipeBook; onClose: () => void }) {
+  const { profile } = useAuth()
   const { data } = useLoad(async () => {
     const { data } = await supabase.from('recipes').select('*').eq('book_id', b.id).order('position').order('created_at')
     return (data ?? []) as Recipe[]
@@ -25,7 +28,7 @@ export function BookView({ b, onClose }: { b: RecipeBook; onClose: () => void })
   async function pdf() { const u = await signedUrl('library', b.file_path!); if (u) window.open(u, '_blank') }
   return (
     <Modal title={open ? open.title : b.title} onClose={onClose}>
-      {open ? <RecipeView r={open} onBack={() => setOpen(null)} /> : <>
+      {open ? <RecipeView r={open} onBack={() => setOpen(null)} clientId={profile?.role === 'client' ? profile.id : undefined} /> : <>
         {b.description && <p style={{ margin: 0 }}>{b.description}</p>}
         {b.file_path && <button className="btn" onClick={pdf}><Icon name="doc" />Open the book</button>}
         {!data ? <Loading /> : data.length === 0 ? (!b.file_path && <Empty>Recipes are on their way 🤎</Empty>) : (
@@ -40,16 +43,34 @@ export function BookView({ b, onClose }: { b: RecipeBook; onClose: () => void })
   )
 }
 
-export function RecipeView({ r, onBack }: { r: Recipe; onBack?: () => void }) {
+/** A recipe for a client: photo, macros, ingredients, numbered steps and a video link, with Log it. */
+export function RecipeView({ r, onBack, clientId, onLogged }: { r: Recipe; onBack?: () => void; clientId?: string; onLogged?: () => void }) {
   const photo = useSigned('library', r.photo_path)
   const has = r.kcal || r.protein || r.carbs || r.fat || r.fibre
+  const [logMeal, setLogMeal] = useState<string | null>(null)
+  const [done, setDone] = useState('')
+  const steps = (r.method ?? '').split('\n').map((x) => x.trim()).filter(Boolean)
+  async function log(meal: string) {
+    const m = recipeMacros(r, 1)
+    const { error } = await supabase.from('food_logs').insert({ client_id: clientId, day: isoDay(), meal, name: r.title, amount: '1 serve', ...m })
+    setLogMeal(null); setDone(error ? error.message : `Logged to ${meal.toLowerCase()} 🤎`); if (!error) onLogged?.()
+  }
   return (
     <div className="stack">
       {photo && <img src={photo} alt="" style={{ width: '100%', borderRadius: 16, aspectRatio: '4 / 3', objectFit: 'cover' }} />}
-      {r.serves && <div className="small muted">Serves {r.serves}{has ? ' · per serve:' : ''}</div>}
-      {has ? <MacroRow m={{ kcal: r.kcal ?? 0, protein: r.protein ?? 0, carbs: r.carbs ?? 0, fat: r.fat ?? 0, fibre: r.fibre ?? 0 }} /> : null}
-      {r.ingredients && <div><h3 style={{ marginBottom: 6 }}>Ingredients</h3><div style={{ whiteSpace: 'pre-wrap' }}>{r.ingredients}</div></div>}
-      {r.method && <div><h3 style={{ marginBottom: 6 }}>Method</h3><div style={{ whiteSpace: 'pre-wrap' }}>{r.method}</div></div>}
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {r.minutes ? <span className="pill">{r.minutes} min</span> : null}
+        {r.serves ? <span className="pill">Serves {r.serves}</span> : null}
+        {(r.tags ?? []).map((t) => <span key={t} className="pill brown">{t}</span>)}
+      </div>
+      {has ? <><div className="small muted">Per serve</div><MacroRow m={{ kcal: r.kcal ?? 0, protein: r.protein ?? 0, carbs: r.carbs ?? 0, fat: r.fat ?? 0, fibre: r.fibre ?? 0 }} /></> : null}
+      {r.video_url && /^https:\/\//i.test(r.video_url) && <a className="btn ghost" href={r.video_url} target="_blank" rel="noreferrer"><Icon name="play" size={18} />{videoLabel(r.video_url)}</a>}
+      {r.ingredients && <div><h3 style={{ marginBottom: 6 }}>Ingredients</h3><ul style={{ margin: 0, paddingLeft: 20 }}>{r.ingredients.split('\n').map((x) => x.trim()).filter(Boolean).map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+      {steps.length > 0 && <div><h3 style={{ marginBottom: 6 }}>Method</h3><ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6 }}>{steps.map((x, i) => <li key={i}>{x}</li>)}</ol></div>}
+      {clientId && (logMeal !== null
+        ? <div className="soft stack" style={{ gap: 8 }}><b>Log 1 serve to</b><div className="chips">{MEALS.map((m) => <button key={m} className="chip" onClick={() => log(m)}>{m}</button>)}</div><button className="btn quiet sm" onClick={() => setLogMeal(null)}>Cancel</button></div>
+        : <button className="btn" onClick={() => { setDone(''); setLogMeal('') }}><Icon name="plus" size={18} />Log it</button>)}
+      {done && <div className="small" style={{ color: 'var(--plum)', fontWeight: 600 }}>{done}</div>}
       {onBack && <button className="btn ghost" onClick={onBack}>Back to the book</button>}
     </div>
   )

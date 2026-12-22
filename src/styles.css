@@ -210,3 +210,19 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 }
 .inbox-pane [style*="span 2"] { grid-column: auto !important; }
 .inbox-pane .wrap, .inbox-pane > .inbox-scroll > div { max-width: none; }
+
+/* ---------- Recipes ---------- */
+.recipe-photo { display: flex; align-items: flex-end; justify-content: flex-end; padding: 12px; aspect-ratio: 16 / 9; border-radius: 16px; background: var(--blush) center / cover no-repeat; border: 1.5px dashed var(--rose); cursor: pointer; color: var(--muted); }
+.recipe-photo:not([style]) { align-items: center; justify-content: center; aspect-ratio: auto; min-height: 130px; }
+.recipe-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin-top: 14px; }
+.recipe-tile { border: 1px solid var(--rose); background: #fff; border-radius: 16px; padding: 0; overflow: hidden; cursor: pointer; display: grid; font: inherit; color: inherit; }
+.recipe-tile:hover { border-color: var(--pink); }
+.recipe-tile-img { aspect-ratio: 4 / 3; background: var(--petal) center / cover no-repeat; display: block; }
+.week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.week-days button { border: 0; background: var(--blush); border-radius: 14px; padding: 8px 0; display: grid; justify-items: center; gap: 2px; font: inherit; color: var(--ink); cursor: pointer; }
+.week-days button.on { background: var(--plum); color: #fff; }
+.week-days .dot { width: 6px; height: 6px; border-radius: 99px; background: transparent; }
+.week-days .dot.on { background: currentColor; opacity: .6; }
+.bar { height: 8px; background: var(--blush); border-radius: 99px; margin-top: 4px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--berry); border-radius: 99px; }
+.rowbtn { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; text-align: left; }

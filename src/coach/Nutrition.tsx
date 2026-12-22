@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import { CLIENT_TAGS } from '../lib/defaults'
-import { BOOK_COLOURS, type Recipe, type RecipeBook } from '../lib/food'
-import { Empty, Icon, Loading, Modal } from '../components/ui'
+import { BOOK_COLOURS, PLAN_MEALS, RECIPE_TAGS, type Recipe, type RecipeBook } from '../lib/food'
+import { Empty, Icon, Loading, Modal, useSigned } from '../components/ui'
 import { BookCover } from '../components/RecipeBooks'
 
 async function uploadLibrary(coachId: string, file: File) {
@@ -16,17 +16,26 @@ async function uploadLibrary(coachId: string, file: File) {
 
 /** Recipe books: make them, upload a PDF, or add recipes one by one. Choose who sees each. */
 export default function Nutrition() {
-  const { data, reload } = useLoad(async () => {
-    const { data } = await supabase.from('recipe_books').select('*').order('position').order('created_at')
-    return (data ?? []) as RecipeBook[]
+  const { profile } = useAuth()
+  const { data: all, reload } = useLoad(async () => {
+    const [b, r] = await Promise.all([
+      supabase.from('recipe_books').select('*').order('position').order('created_at'),
+      supabase.from('recipes').select('*').order('position').order('created_at'),
+    ])
+    return { books: (b.data ?? []) as RecipeBook[], recipes: (r.data ?? []) as Recipe[] }
   })
   const [edit, setEdit] = useState<RecipeBook | 'new' | null>(null)
-  if (!data) return <Loading />
+  const [recipe, setRecipe] = useState<Partial<Recipe> | null>(null)
+  const [bookTab, setBookTab] = useState('')
+  if (!all) return <Loading />
+  const data = all.books
+  const shownBook = data.find((b) => b.id === bookTab) ?? data[0]
+  const shown = all.recipes.filter((r) => r.book_id === shownBook?.id)
   return (
     <div className="wrap">
       <div className="between">
         <div><p className="kicker">Nutrition</p><h1 style={{ marginTop: 6 }}>Recipe <em className="accent">books</em></h1></div>
-        <button className="btn" onClick={() => setEdit('new')}>+ New recipe book</button>
+        <span className="row" style={{ flexWrap: 'wrap' }}><button className="btn ghost" onClick={() => setEdit('new')}>+ New recipe book</button>{data.length > 0 && <button className="btn" onClick={() => setRecipe({ book_id: shownBook?.id })}>+ New recipe</button>}</span>
       </div>
       <div className="small muted" style={{ marginTop: -8 }}>Macro and fibre targets are set per client, on their Nutrition tab.</div>
       {data.length === 0 ? <div className="card"><Empty>Make your first recipe book. Upload a PDF you've already made, or add recipes one at a time.</Empty></div> : (
@@ -34,7 +43,19 @@ export default function Nutrition() {
           {data.map((b) => <BookCover key={b.id} b={b} onClick={() => setEdit(b)} />)}
         </div>
       )}
+      {data.length > 0 && (
+        <div className="card">
+          <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <div className="chips">{data.map((b) => <button key={b.id} className={`chip ${b.id === shownBook?.id ? 'on' : ''}`} onClick={() => setBookTab(b.id)}>{b.title}</button>)}</div>
+            <span className="small muted">{shown.length} recipe{shown.length === 1 ? '' : 's'}</span>
+          </div>
+          {shown.length === 0 ? <Empty>No recipes in this book yet. Press + New recipe.</Empty> : (
+            <div className="recipe-grid">{shown.map((r) => <RecipeTile key={r.id} r={r} onClick={() => setRecipe(r)} />)}</div>
+          )}
+        </div>
+      )}
       {edit && <BookEditor book={edit === 'new' ? null : edit} onClose={() => { setEdit(null); reload() }} />}
+      {recipe && <RecipePanel r={recipe} books={data} coachId={profile!.id} onClose={(changed) => { setRecipe(null); if (changed) reload() }} />}
     </div>
   )
 }
@@ -70,7 +91,8 @@ function BookEditor({ book, onClose }: { book: RecipeBook | null; onClose: () =>
 
   return (
     <Modal title={book ? 'Edit recipe book' : 'New recipe book'} onClose={onClose}>
-      {recipe ? <RecipeEditor bookId={id} r={recipe} coachId={profile!.id} onDone={() => { setRecipe(null); reload() }} /> : <>
+      {recipe && <RecipePanel r={{ book_id: id, ...recipe }} books={[{ id, title: b.title || 'This book' } as RecipeBook]} coachId={profile!.id} onClose={(changed) => { setRecipe(null); if (changed) reload() }} />}
+      {<>
         <label className="field">Title<input value={b.title} onChange={(e) => setB({ ...b, title: e.target.value })} placeholder="e.g. Busy Gal Eats" /></label>
         <label className="field">About this book (optional)<textarea rows={2} value={b.description} onChange={(e) => setB({ ...b, description: e.target.value })} /></label>
         <div className="field" style={{ fontWeight: 600, fontSize: 15 }}>Cover
@@ -96,33 +118,92 @@ function BookEditor({ book, onClose }: { book: RecipeBook | null; onClose: () =>
   )
 }
 
-function RecipeEditor({ bookId, r, coachId, onDone }: { bookId: string; r: Partial<Recipe>; coachId: string; onDone: () => void }) {
-  const [f, setF] = useState({ title: r.title ?? '', serves: r.serves ?? '', kcal: r.kcal ?? '', protein: r.protein ?? '', carbs: r.carbs ?? '', fat: r.fat ?? '', fibre: r.fibre ?? '', ingredients: r.ingredients ?? '', method: r.method ?? '', photo_path: r.photo_path ?? '' })
+/** The recipe editor: slides in from the side. */
+export function RecipePanel({ r, books, coachId, onClose }: { r: Partial<Recipe>; books: RecipeBook[]; coachId: string; onClose: (changed: boolean) => void }) {
+  const [f, setF] = useState({
+    title: r.title ?? '', book_id: r.book_id ?? books[0]?.id ?? '', serves: r.serves ?? '', minutes: r.minutes ?? '',
+    kcal: r.kcal ?? '', protein: r.protein ?? '', carbs: r.carbs ?? '', fat: r.fat ?? '', fibre: r.fibre ?? '',
+    ingredients: r.ingredients ?? '', method: r.method ?? '', photo_path: r.photo_path ?? '', video_url: r.video_url ?? '',
+    meals: r.meals ?? [], tags: r.tags ?? [],
+  })
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [sure, setSure] = useState(false)
+  const photo = useSigned('library', f.photo_path || null)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(false) }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [onClose])
   const n = (v: unknown) => (v === '' || v == null ? null : Number(v))
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    const row = { book_id: bookId, title: f.title, serves: n(f.serves), kcal: n(f.kcal), protein: n(f.protein), carbs: n(f.carbs), fat: n(f.fat), fibre: n(f.fibre), ingredients: f.ingredients || null, method: f.method || null, photo_path: f.photo_path || null }
+  const toggle = (k: 'meals' | 'tags', v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] })
+  async function save() {
+    if (!f.title.trim()) { setErr('Give the recipe a name'); return }
+    if (!f.book_id) { setErr('Make a recipe book first, then add recipes to it'); return }
+    if (f.video_url && !/^https:\/\//i.test(f.video_url.trim())) { setErr('The video link should start with https://'); return }
+    setBusy(true); setErr('')
+    const row = { book_id: f.book_id, title: f.title.trim(), serves: n(f.serves), minutes: n(f.minutes), kcal: n(f.kcal), protein: n(f.protein), carbs: n(f.carbs), fat: n(f.fat), fibre: n(f.fibre), ingredients: f.ingredients || null, method: f.method || null, photo_path: f.photo_path || null, video_url: f.video_url.trim() || null, meals: f.meals, tags: f.tags }
     const res = r.id ? await supabase.from('recipes').update(row).eq('id', r.id) : await supabase.from('recipes').insert(row)
-    if (res.error) setErr(res.error.message); else onDone()
+    setBusy(false)
+    if (res.error) setErr(res.error.message); else onClose(true)
   }
-  async function photo(file: File) {
+  async function pickPhoto(file: File) {
     try { setF({ ...f, photo_path: await uploadLibrary(coachId, file) }) } catch (e) { setErr((e as Error).message) }
   }
-  async function del() { if (r.id && confirm('Delete this recipe?')) { await supabase.from('recipes').delete().eq('id', r.id); onDone() } }
-  const num = (k: keyof typeof f, label: string) => <label className="field small">{label}<input inputMode="decimal" value={String(f[k] ?? '')} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+  async function del() { if (r.id) { await supabase.from('recipes').delete().eq('id', r.id); onClose(true) } }
+  const num = (k: 'serves' | 'minutes' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', label: string) => (
+    <label className="field small">{label}<input inputMode="decimal" value={String(f[k] ?? '')} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+  )
   return (
-    <form className="stack" onSubmit={save}>
-      <label className="field">Recipe<input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 8 }}>
-        {num('serves', 'Serves')}{num('kcal', 'Calories')}{num('protein', 'Protein g')}{num('carbs', 'Carbs g')}{num('fat', 'Fat g')}{num('fibre', 'Fibre g')}
-      </div>
-      <div className="small muted" style={{ marginTop: -8 }}>Macros are per serve.</div>
-      <label className="field">Ingredients<textarea rows={5} value={f.ingredients} onChange={(e) => setF({ ...f, ingredients: e.target.value })} placeholder="One per line" /></label>
-      <label className="field">Method<textarea rows={5} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })} /></label>
-      <label className="btn ghost sm" style={{ alignSelf: 'flex-start', cursor: 'pointer' }}><Icon name="clip" size={16} />{f.photo_path ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" className="hide" onChange={(e) => e.target.files?.[0] && photo(e.target.files[0])} /></label>
-      {err && <div className="error">{err}</div>}
-      <div className="row"><button type="button" className="btn ghost" onClick={onDone}>Cancel</button><button className="btn" style={{ flex: 1 }}>Save recipe</button>{r.id && <button type="button" className="iconbtn" aria-label="Delete recipe" onClick={del}><Icon name="trash" /></button>}</div>
-    </form>
+    <div className="panel-back" onClick={() => onClose(false)}>
+      <aside className="panel" role="dialog" aria-modal="true" aria-label={r.id ? 'Edit recipe' : 'New recipe'} onClick={(e) => e.stopPropagation()}>
+        <div className="between"><h1 style={{ fontSize: 30 }}>{r.id ? 'Edit' : 'New'} <em className="accent">recipe</em></h1><button className="iconbtn" aria-label="Close" onClick={() => onClose(false)}><Icon name="x" /></button></div>
+        <div className="panel-body">
+          <label className="recipe-photo" style={photo ? { backgroundImage: `url(${photo})` } : undefined}>
+            {!photo && <span className="row small"><Icon name="clip" size={16} />Add a photo</span>}
+            {photo && <span className="btn ghost sm" style={{ background: '#fff' }}>Change photo</span>}
+            <input type="file" accept="image/*" className="hide" onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
+          </label>
+          <label className="field">Name<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Sheet pan salmon and veg" /></label>
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10 }}>
+            <label className="field small">Recipe book<select value={f.book_id} onChange={(e) => setF({ ...f, book_id: e.target.value })}>{books.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</select></label>
+            {num('minutes', 'Minutes')}{num('serves', 'Serves')}
+          </div>
+          <div className="field small">Which meals it's for<span className="muted" style={{ fontWeight: 400, display: 'block' }}>Clients can pick it for these meals when they plan their week.</span>
+            <div className="chips" style={{ marginTop: 6 }}>{PLAN_MEALS.map((m) => <button type="button" key={m} className={`chip ${f.meals.includes(m) ? 'on' : ''}`} aria-pressed={f.meals.includes(m)} onClick={() => toggle('meals', m)}>{m}</button>)}</div>
+          </div>
+          <div className="field small">Tags
+            <div className="chips" style={{ marginTop: 6 }}>{RECIPE_TAGS.map((t) => <button type="button" key={t} className={`chip ${f.tags.includes(t) ? 'on' : ''}`} aria-pressed={f.tags.includes(t)} onClick={() => toggle('tags', t)}>{t}</button>)}</div>
+          </div>
+          <div className="field small">Macros per serve
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, marginTop: 4 }}>{num('kcal', 'Calories')}{num('protein', 'Protein g')}{num('carbs', 'Carbs g')}{num('fat', 'Fat g')}{num('fibre', 'Fibre g')}</div>
+          </div>
+          <label className="field">Ingredients<textarea rows={6} value={f.ingredients} onChange={(e) => setF({ ...f, ingredients: e.target.value })} placeholder="One per line" /></label>
+          <label className="field">Method<textarea rows={6} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })} placeholder="One step per line. Steps are numbered for clients." /></label>
+          <label className="field">Video link (optional)<input value={f.video_url} onChange={(e) => setF({ ...f, video_url: e.target.value })} placeholder="Instagram or TikTok link" /></label>
+          {err && <div className="error">{err}</div>}
+        </div>
+        <div className="panel-foot">
+          {r.id && (sure
+            ? <span className="row" style={{ marginRight: 'auto' }}><span className="small">Delete this recipe?</span><button className="btn ghost sm" onClick={() => setSure(false)}>No</button><button className="btn sm" onClick={del}>Yes, delete</button></span>
+            : <button className="btn ghost" style={{ marginRight: 'auto' }} onClick={() => setSure(true)}><Icon name="trash" size={16} />Delete</button>)}
+          <button className="btn ghost" onClick={() => onClose(false)}>Cancel</button>
+          <button className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save recipe'}</button>
+        </div>
+      </aside>
+    </div>
+  )
+}
+
+function RecipeTile({ r, onClick }: { r: Recipe; onClick: () => void }) {
+  const photo = useSigned('library', r.photo_path)
+  return (
+    <button className="recipe-tile" onClick={onClick}>
+      <span className="recipe-tile-img" style={photo ? { backgroundImage: `url(${photo})` } : undefined} />
+      <span style={{ padding: '10px 12px', display: 'grid', gap: 2, textAlign: 'left' }}>
+        <b>{r.title}</b>
+        <span className="small muted">{[r.minutes ? `${r.minutes} min` : '', r.kcal ? `${r.kcal} kcal` : '', r.protein ? `${r.protein} g protein` : ''].filter(Boolean).join(' · ') || 'Add macros'}</span>
+        {(r.meals?.length ?? 0) > 0 && <span className="small" style={{ color: 'var(--plum)' }}>{r.meals!.join(', ')}</span>}
+      </span>
+    </button>
   )
 }
