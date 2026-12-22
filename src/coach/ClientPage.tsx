@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { callFn, supabase, upload } from '../lib/supabase'
 import { VoiceRecorder } from '../lib/recorder'
@@ -135,14 +135,14 @@ function SideNotes({ c }: { c: Profile }) {
   )
 }
 
-function Overview({ c }: { c: Profile }) {
+export function Overview({ c }: { c: Profile }) {
   const nav = useNavigate()
   const [habitCount, setHabitCount] = useState<[number, number]>([0, 0])
   const { data } = useLoad(async () => {
     const [metrics, notes, last, proto] = await Promise.all([
       metricSummary(c.id),
       supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false }),
-      supabase.from('checkins').select('*').eq('client_id', c.id).order('submitted_at', { ascending: false }).limit(12),
+      supabase.from('checkins').select('*').eq('client_id', c.id).neq('kind', 'weighin').order('submitted_at', { ascending: false }).limit(12),
       supabase.from('protocols').select('*').eq('client_id', c.id).order('created_at', { ascending: false }).limit(1),
     ])
     return { metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
@@ -230,11 +230,14 @@ function Overview({ c }: { c: Profile }) {
   )
 }
 
-function Checkins({ c }: { c: Profile }) {
+export function Checkins({ c }: { c: Profile }) {
   const [params, setParams] = useSearchParams()
+  const weighins = useRef<Checkin[]>([])
   const { data, reload } = useLoad(async () => {
-    const { data } = await supabase.from('checkins').select('*').eq('client_id', c.id).order('submitted_at', { ascending: false })
-    return (data ?? []) as Checkin[]
+    const { data: all } = await supabase.from('checkins').select('*').eq('client_id', c.id).order('submitted_at', { ascending: false })
+    const rows = (all ?? []) as Checkin[]
+    weighins.current = rows.filter((x) => x.kind === 'weighin')
+    return rows.filter((x) => x.kind !== 'weighin')
   }, [c.id])
   const [review, setReview] = useState('')
   const [editing, setEditing] = useState(false)
@@ -293,6 +296,13 @@ function Checkins({ c }: { c: Profile }) {
         <div className="card stack" style={{ gridColumn: 'span 2' }}>
           <p className="kicker">Check-in · {nice(sel.submitted_at, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <CheckinAnswers c={sel} />
+          {(() => {
+            // The weigh-in from the same week: up to 6 days before, or the day after
+            const t = Date.parse(sel.submitted_at)
+            const w = weighins.current.find((x) => { const d = Date.parse(x.submitted_at); return d <= t + 86400000 && d >= t - 6 * 86400000 })
+            if (!w) return null
+            return <div className="soft stack" style={{ gap: 8 }}><p className="kicker">Weigh-in · {nice(w.submitted_at, { weekday: 'short', day: 'numeric', month: 'short' })}</p><CheckinAnswers c={{ ...w, form_snapshot: (w.form_snapshot ?? []).filter((q) => q.type !== 'section') }} /></div>
+          })()}
           {(() => {
             const prev = previousFocus(data, sel)
             if (!prev) return null
@@ -461,7 +471,7 @@ function Messages({ c }: { c: Profile }) {
   return <div className="card" style={{ maxWidth: 820 }}><h2 style={{ marginBottom: 16 }}>Messages with {c.full_name.split(' ')[0]}</h2><Chat clientId={c.id} meId={profile!.id} /></div>
 }
 
-function Progress({ c }: { c: Profile }) {
+export function Progress({ c }: { c: Profile }) {
   const { data, reload } = useLoad(() => metricSummary(c.id), [c.id])
   const [f, setF] = useState({ metric: 'weight', value: '', measured_on: new Date().toISOString().slice(0, 10) })
   async function add(e: React.FormEvent) {

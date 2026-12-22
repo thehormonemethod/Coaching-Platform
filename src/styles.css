@@ -166,3 +166,41 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .side-body > * { flex: 1; min-height: 0; }
 .side-body > .stack { flex: none; }
 @media (min-width: 1100px) { .wrap.with-side { margin-right: 420px; max-width: none; } }
+
+/* Check-in and weigh-in forms */
+.progress { height: 6px; border-radius: 99px; background: var(--petal); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--berry); border-radius: 99px; transition: width .2s; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choices.row { flex-direction: row; }
+.choice { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 11px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; font: 15px var(--sans); color: var(--ink); cursor: pointer; }
+.choice.on { border-color: var(--berry); background: var(--blush); }
+.choice .dot { width: 20px; height: 20px; flex: none; border-radius: 6px; border: 2px solid var(--line); display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; box-sizing: border-box; }
+.choice .dot.round { border-radius: 99px; }
+.choice.on .dot { background: var(--berry); border-color: var(--berry); }
+
+/* ---------- Inbox power centre ---------- */
+.inbox { display: grid; height: calc(100vh - 32px); margin: 16px; gap: 12px; }
+.inbox > section, .inbox > aside { background: var(--paper); border: 1px solid var(--rose); border-radius: var(--r); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.inbox-tools { padding: 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--rose); }
+.inbox-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+.inbox-list .item { border-radius: 0; padding: 12px 16px; align-items: flex-start; }
+.inbox-list .item.sel { background: var(--petal); }
+.inbox-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--rose); }
+.inbox-chat .chat { flex: 1; }
+.inbox-back { display: none; }
+.inbox .menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 240px; background: var(--paper); border: 1px solid var(--rose); border-radius: 16px; padding: 6px; display: grid; box-shadow: 0 8px 24px rgba(31, 42, 60, .08); }
+.inbox .menu button { display: flex; align-items: center; gap: 8px; text-align: left; background: none; border: 0; padding: 10px 12px; border-radius: 10px; font: inherit; color: var(--ink); cursor: pointer; }
+.inbox .menu button:hover, .inbox .menu button.on { background: var(--petal); }
+.chat-event { display: flex; justify-content: flex-start; }
+.event-card { display: grid; gap: 8px; background: var(--blush); border: 1px solid var(--rose); border-radius: 18px; padding: 12px 14px; max-width: 420px; width: 100%; }
+.event-top { display: flex; align-items: center; gap: 8px; }
+.event-top .icon-chip { width: 32px; height: 32px; }
+.stat-mini { display: grid; background: var(--paper); border-radius: 12px; padding: 6px 10px; min-width: 70px; }
+@media (max-width: 900px) {
+  .inbox { display: block; height: calc(100vh - 140px); margin: 12px; }
+  .inbox > section, .inbox > aside { height: 100%; }
+  .inbox.has-sel .inbox-list { display: none; }
+  .inbox:not(.has-sel) .inbox-chat { display: none; }
+  .inbox .inbox-pane, .inbox .inbox-info { position: fixed; inset: 0; z-index: 40; border-radius: 0; }
+  .inbox-back { display: inline-flex; }
+}

@@ -31,6 +31,10 @@ export default async (req: Request) => {
     const { data: c } = await admin.from('checkins').select('id, client_id').eq('id', b.new_checkin_id).single()
     if (c?.client_id === me.id) await pushTo(me.coach_id, { title: 'New check-in', body: `${first(me.full_name)} just checked in`, url: `/clients/${me.id}/checkins?c=${c.id}` })
   }
+  if (b.new_weighin_id && me.role === 'client' && me.coach_id) {
+    const { data: c } = await admin.from('checkins').select('id, client_id').eq('id', b.new_weighin_id).single()
+    if (c?.client_id === me.id) await pushTo(me.coach_id, { title: 'New weigh-in', body: `${first(me.full_name)} logged her weekly weigh-in`, url: `/clients/${me.id}/progress` })
+  }
   // Coach uploaded a new protocol
   if (b.protocol_client_id && me.role === 'coach') {
     const { data: p } = await admin.from('profiles').select('coach_id').eq('id', b.protocol_client_id).single()

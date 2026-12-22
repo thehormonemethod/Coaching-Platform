@@ -20,7 +20,7 @@ export default function CoachHome() {
   const { data, reload } = useLoad(async () => {
     const [clients, last, weights, pending, unread, tasks, protos] = await Promise.all([
       getClients(), lastCheckins(), weightChanges(),
-      supabase.from('checkins').select('id, client_id, submitted_at').is('reviewed_at', null).order('submitted_at'),
+      supabase.from('checkins').select('id, client_id, submitted_at').neq('kind', 'weighin').is('reviewed_at', null).order('submitted_at'),
       supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null).neq('sender_id', profile!.id),
       supabase.from('tasks').select('*').or(`done_at.is.null,done_at.gte.${startOfTodayIso()}`).lte('due_date', isoDay()).order('due_date'),
       currentProtocols(),
