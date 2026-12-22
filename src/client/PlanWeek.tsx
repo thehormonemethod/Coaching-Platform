@@ -112,11 +112,11 @@ export default function PlanWeek() {
               const r = byId.get(i.recipe_id)!
               const m = recipeMacros(r, i.servings)
               return (
-                <div key={i.id} className="item" style={{ padding: '10px 0' }}>
+                <div key={i.id} className="item" style={{ padding: '10px 0', flexWrap: 'wrap' }}>
                   <button className="rowbtn" style={{ flex: 1, minWidth: 0 }} onClick={() => setOpen(r)}>
                     <b>{r.title}</b><br /><span className="small muted">{Math.round(m.kcal)} kcal · {m.protein} g protein · {m.fibre} g fibre</span>
                   </button>
-                  <span className="row" style={{ gap: 2 }}>
+                  <span className="row" style={{ gap: 2, flex: 'none' }} aria-label="Serves">
                     <button className="iconbtn" aria-label="Fewer serves" onClick={() => serves(i, Number(i.servings) - 0.5)}>−</button>
                     <span className="small" style={{ minWidth: 34, textAlign: 'center' }}>{Number(i.servings)}×</span>
                     <button className="iconbtn" aria-label="More serves" onClick={() => serves(i, Number(i.servings) + 0.5)}>+</button>
