@@ -39,15 +39,23 @@ export default function Forms() {
             </button>
           ))}
         </div>
-        {sel && <Editor key={sel.id} form={sel} onSaved={reload} />}
+        {sel && <Editor key={sel.id} form={sel} onSaved={reload} onDeleted={() => { setSelId(''); reload() }} />}
       </div>
     </div>
   )
 }
 
-function Editor({ form, onSaved }: { form: CheckinForm; onSaved: () => void }) {
+function Editor({ form, onSaved, onDeleted }: { form: CheckinForm; onSaved: () => void; onDeleted: () => void }) {
   const [f, setF] = useState(form)
   const [msg, setMsg] = useState('')
+  const [sure, setSure] = useState(false)
+  async function remove() {
+    // Past check-ins keep their own copy of the questions, so nothing a client sent is lost
+    const { data: pk } = await supabase.from('packages').select('id, intake_form_ids').contains('intake_form_ids', [f.id])
+    for (const p of pk ?? []) await supabase.from('packages').update({ intake_form_ids: (p.intake_form_ids as string[]).filter((x) => x !== f.id) }).eq('id', p.id)
+    const { error } = await supabase.from('checkin_forms').delete().eq('id', f.id)
+    if (error) { setMsg(error.message); setSure(false) } else onDeleted()
+  }
   useEffect(() => setMsg(''), [f])
   const setQ = (i: number, q: Partial<Question>) => setF({ ...f, questions: f.questions.map((x, j) => (j === i ? { ...x, ...q } : x)) })
   const move = (i: number, d: number) => { const qs = [...f.questions]; const [q] = qs.splice(i, 1); qs.splice(i + d, 0, q); setF({ ...f, questions: qs }) }
@@ -103,7 +111,15 @@ function Editor({ form, onSaved }: { form: CheckinForm; onSaved: () => void }) {
         </div>
       ))}
       <button className="btn quiet" style={{ alignSelf: 'flex-start' }} onClick={() => setF({ ...f, questions: [...f.questions, { id: 'q' + Date.now(), label: 'New question', type: 'long' }] })}>+ Add question</button>
-      <div className="row"><button className="btn" onClick={save}>Save form</button><span style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</span></div>
+      <div className="row" style={{ flexWrap: 'wrap' }}><button className="btn" onClick={save}>Save form</button><span style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</span>
+        <span style={{ marginLeft: 'auto' }} className="row">
+          {sure ? <>
+            <span className="small">Delete "{f.title}"? Past check-ins stay saved.</span>
+            <button className="btn ghost sm" onClick={() => setSure(false)}>Cancel</button>
+            <button className="btn sm" style={{ background: 'var(--danger, #9B3B3B)' }} onClick={remove}>Yes, delete</button>
+          </> : <button className="btn ghost sm" onClick={() => setSure(true)}><Icon name="trash" size={16} /> Delete form</button>}
+        </span>
+      </div>
     </div>
   )
 }
