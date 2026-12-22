@@ -106,7 +106,7 @@ export default function Inbox() {
         <div className="inbox-tools">
           <h1 style={{ fontSize: 28, margin: 0 }}>Messages</h1>
           <label className="hide" htmlFor="inbox-q">Search</label>
-          <input id="inbox-q" type="search" placeholder="Search names or messages" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input id="inbox-q" type="search" placeholder="Search clients or messages" style={{ fontSize: 15 }} value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="row" style={{ gap: 6, position: 'relative' }}>
             <button className={'btn ghost sm' + (filter !== 'all' ? ' on' : '')} aria-expanded={menu === 'filter'} onClick={() => setMenu(menu === 'filter' ? '' : 'filter')}><Icon name="filter" size={16} /> {FILTERS.find((f) => f[0] === filter)![1]}</button>
             <button className="btn ghost sm" aria-expanded={menu === 'sort'} onClick={() => setMenu(menu === 'sort' ? '' : 'sort')}>{SORTS.find((s) => s[0] === sort)![1]}</button>
