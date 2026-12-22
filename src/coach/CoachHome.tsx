@@ -9,17 +9,18 @@ import type { Checkin, Profile, Task } from '../lib/types'
 import { ago, greeting, isoDay, nice, startOfTodayIso } from '../lib/dates'
 import { Empty, Loading } from '../components/ui'
 import ClientTable from './ClientTable'
-import AddClient from './AddClient'
+import NewClient from './NewClient'
 import TaskList from './TaskList'
 
 export default function CoachHome() {
   const { profile } = useAuth()
   const [adding, setAdding] = useState(false)
+  const [note, setNote] = useState('')
   const [nudged, setNudged] = useState<string[]>([])
   const { data, reload } = useLoad(async () => {
     const [clients, last, weights, pending, unread, tasks, protos] = await Promise.all([
       getClients(), lastCheckins(), weightChanges(),
-      supabase.from('checkins').select('id, client_id, submitted_at').is('reviewed_at', null).order('submitted_at'),
+      supabase.from('checkins').select('id, client_id, submitted_at').neq('kind', 'weighin').is('reviewed_at', null).order('submitted_at'),
       supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null).neq('sender_id', profile!.id),
       supabase.from('tasks').select('*').or(`done_at.is.null,done_at.gte.${startOfTodayIso()}`).lte('due_date', isoDay()).order('due_date'),
       currentProtocols(),
@@ -53,6 +54,7 @@ export default function CoachHome() {
 
   return (
     <div className="wrap">
+      {note && <div className="toast" role="status" onClick={() => setNote('')}>{note}</div>}
       <div className="between" style={{ alignItems: 'flex-end' }}>
         <div>
           <p className="kicker">{nice(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -61,15 +63,18 @@ export default function CoachHome() {
         <button className="btn" onClick={() => setAdding(true)}>+ Add client</button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 16 }}>
-        <Link to="/clients" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Active clients</p><div className="stat">{active.length}</div></Link>
-        <Link to="/checkins" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Check-ins to review</p><div className="stat">{data.pending.length}</div></Link>
-        <a href="#missed" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Missed check-ins</p><div className="stat">{missed.length}</div></a>
-        <div className="card"><p className="kicker">Ending in 14 days</p><div className="stat">{soon.filter((e) => e.days >= 0).length}</div></div>
-        <Link to="/tasks" className="card" style={{ textDecoration: 'none', color: 'inherit' }}><p className="kicker">Tasks due</p><div className="stat">{data.tasks.filter((t) => !t.done_at).length}</div></Link>
+      <div className="card">
+        <h2>Needs attention</h2>
+        <div className="attn">
+          <Link to="/checkins" className="attn-tile"><span className="icon-chip"><Icon name="check" size={20} /></span><span><b>{data.pending.length}</b>Check-ins to review</span></Link>
+          <a href="#missed" className="attn-tile"><span className="icon-chip"><Icon name="bell" size={20} /></span><span><b>{missed.length}</b>Missed check-ins</span></a>
+          <a href="#ending" className="attn-tile"><span className="icon-chip"><Icon name="calendar" size={20} /></span><span><b>{soon.filter((e) => e.days >= 0).length}</b>Ending in 14 days</span></a>
+          <Link to="/tasks" className="attn-tile"><span className="icon-chip"><Icon name="list" size={20} /></span><span><b>{data.tasks.filter((t) => !t.done_at).length}</b>Tasks today</span></Link>
+          <Link to="/clients" className="attn-tile"><span className="icon-chip"><Icon name="user" size={20} /></span><span><b>{active.length}</b>Active clients</span></Link>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', alignItems: 'start' }}>
+      <div className="masonry">
         <div className="card">
           <h2 style={{ marginBottom: 8 }}>Check-ins to review</h2>
           {data.pending.length === 0 ? <Empty>All caught up 🤎</Empty> : data.pending.map((c) => (
@@ -89,7 +94,7 @@ export default function CoachHome() {
             </div>
           ))}
         </div>
-        <div className="card">
+        <div className="card" id="ending">
           <div className="between" style={{ marginBottom: 8 }}><h2>Ending soon</h2><span className="small muted">Next 14 days</span></div>
           {soon.length === 0 ? <Empty>Nothing ending soon</Empty> : soon.map((e) => (
             <Link key={e.key} to={e.to} className="item">
@@ -109,7 +114,7 @@ export default function CoachHome() {
         <div className="between" style={{ marginBottom: 8 }}><h2>Your clients</h2><Link to="/clients" className="small">See all</Link></div>
         <ClientTable clients={active} last={data.last} weights={data.weights} protos={data.protos} />
       </div>
-      {adding && <AddClient onClose={() => setAdding(false)} onAdded={reload} />}
+      {adding && <NewClient onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); setNote(m); reload() }} />}
     </div>
   )
 }

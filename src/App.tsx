@@ -19,11 +19,13 @@ import CoachSettings from './coach/CoachSettings'
 import ClientLayout from './client/ClientLayout'
 import Home from './client/Home'
 import CheckinPage from './client/CheckinPage'
+import WeighinPage from './client/WeighinPage'
 import ProtocolsPage from './client/ProtocolsPage'
 import ChatPage from './client/ChatPage'
 import Me from './client/Me'
 import Train, { DoWorkout } from './client/Train'
 import Food from './client/Food'
+import PlanWeek from './client/PlanWeek'
 import IntakePage from './client/Intake'
 import Onboarding from './coach/Onboarding'
 import SetPassword from './pages/SetPassword'
@@ -64,7 +66,9 @@ function Gate() {
         <Route path="train" element={<Train />} />
         <Route path="train/:workoutId" element={<DoWorkout />} />
         <Route path="food" element={<Food />} />
+        <Route path="food/plan" element={<PlanWeek />} />
         <Route path="checkin" element={<CheckinPage />} />
+        <Route path="weigh-in" element={<WeighinPage />} />
         <Route path="protocols" element={<ProtocolsPage />} />
         <Route path="chat" element={<ChatPage />} />
         <Route path="me" element={<Me />} />

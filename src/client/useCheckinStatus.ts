@@ -38,3 +38,19 @@ export async function checkinStatus(p: Profile) {
     untilLabel: pretty(c.next),
   }
 }
+
+/**
+ * The weekly weigh-in opens every week on the day check-ins open (Monday for a Wednesday check-in) and stays open until the next one.
+ * state: 'open' (do it now) or 'done' (this week's is in).
+ */
+export async function weighinStatus(p: Profile) {
+  const today = isoDay()
+  const weekly = { checkin_day: p.checkin_day, checkin_every: 1, checkin_anchor: p.checkin_anchor }
+  let opened = addDaysIso(nextDueIso(weekly, today), -OPENS_DAYS_BEFORE)
+  if (opened > today) opened = addDaysIso(opened, -7)
+  const { data } = await supabase.from('checkins').select('id, submitted_at').eq('client_id', p.id).eq('kind', 'weighin').order('submitted_at', { ascending: false }).limit(1)
+  const last = data?.[0]
+  const done = !!last && isoDay(new Date(last.submitted_at)) >= opened
+  const nextOpens = addDaysIso(opened, 7)
+  return { state: done ? 'done' as const : 'open' as const, opened, nextOpensLabel: nextOpens === today ? 'today' : pretty(nextOpens) }
+}

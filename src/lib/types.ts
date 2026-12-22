@@ -26,20 +26,31 @@ export interface Profile {
   carbs_target: number | null
   fat_target: number | null
   fibre_target: number | null
+  rest_targets?: Partial<Record<'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', number>> | null
+  nutrition_notes?: string | null
   tags: string[]
   intake_form_ids: string[]
   last_active_at: string | null
   created_at: string
 }
 
-export type QuestionType = 'text' | 'long' | 'number' | 'scale' | 'yesno' | 'photos'
-export interface Question { id: string; label: string; type: QuestionType; required?: boolean; metric?: string; unit?: string }
+export type QuestionType = 'text' | 'long' | 'number' | 'scale' | 'rating' | 'yesno' | 'one' | 'multi' | 'date' | 'photos' | 'section'
+export interface Question {
+  id: string; label: string; type: QuestionType; required?: boolean; metric?: string; unit?: string
+  /** Choices for 'one' and 'multi' */
+  options?: string[]
+  /** Small grey line under the question */
+  hint?: string
+  /** Words under the ends of a 1 to 5 rating */
+  lo?: string; hi?: string
+}
+export type Answer = string | number | boolean | string[]
 
-export interface CheckinForm { id: string; coach_id: string; title: string; intro: string | null; questions: Question[]; is_default: boolean; kind?: 'checkin' | 'intake'; created_at: string }
+export interface CheckinForm { id: string; coach_id: string; title: string; intro: string | null; questions: Question[]; is_default: boolean; kind?: 'checkin' | 'intake' | 'weighin'; created_at: string }
 
 export interface Checkin {
-  id: string; client_id: string; kind?: 'checkin' | 'intake'; form_id: string | null; form_snapshot: Question[] | null
-  answers: Record<string, string | number | boolean>; photo_paths: string[]
+  id: string; client_id: string; kind?: 'checkin' | 'intake' | 'weighin'; form_id: string | null; form_snapshot: Question[] | null
+  answers: Record<string, Answer>; photo_paths: string[]
   submitted_at: string; review: string | null; review_audio_path: string | null; focus: string[]; focus_followup: Record<string, 'done' | 'partly' | 'not'>; reviewed_at: string | null
 }
 

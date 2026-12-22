@@ -78,10 +78,10 @@ export function signedCopyEmail(opts: { forCoach: boolean; first: string; pkgNam
 </div>`)
 }
 
-export function welcomeEmail(first: string, loginUrl: string) {
+export function welcomeEmail(first: string, loginUrl: string, paid = true) {
   return emailLayout(`
 <h1 style="font-family:Fraunces,Georgia,serif;font-weight:400;font-size:28px;line-height:1.15;color:#1F2A3C;margin:0 0 14px">You're in, ${esc(first)}! 🤎</h1>
-<p style="margin:0">Your payment went through and your coaching app is all set up.</p>
+<p style="margin:0">${paid ? 'Your payment went through and your' : 'Your'} coaching app is all set up.</p>
 ${button(loginUrl, 'Open my app')}
 <p style="margin:0">You'll choose your password the first time you open it. Then add the app to your phone's home screen: on iPhone tap <b>Share</b>, then <b>Add to Home Screen</b>. On Android tap the menu, then <b>Install app</b>.</p>
 <p style="margin:14px 0 0">Start with your intake forms so I can get to know you.</p>
@@ -125,7 +125,7 @@ export async function setUpClient(inviteId: string, stripeIds: { customer?: stri
   const { data: inv } = await admin.from('invites').select('*').eq('id', inviteId).single()
   if (!inv) throw new Error('Invite not found')
   if (inv.status === 'set_up') return inv
-  await admin.from('invites').update({ status: 'paid', paid_at: new Date().toISOString(), stripe_customer_id: stripeIds.customer ?? null, stripe_subscription_id: stripeIds.subscription ?? null }).eq('id', inv.id)
+  await admin.from('invites').update({ status: 'paid', paid_at: stripeIds.customer ? new Date().toISOString() : null, stripe_customer_id: stripeIds.customer ?? null, stripe_subscription_id: stripeIds.subscription ?? null }).eq('id', inv.id)
 
   const { data: pkg } = await admin.from('packages').select('*').eq('id', inv.package_id).maybeSingle() as { data: Pkg | null }
   const coachId: string = inv.coach_id
@@ -172,8 +172,8 @@ export async function setUpClient(inviteId: string, stripeIds: { customer?: stri
   const loginToken = token()
   await admin.from('invites').update({ status: 'set_up', client_id: clientId, login_token: loginToken, error: null }).eq('id', inv.id)
   const first = String(inv.full_name).split(' ')[0] || 'lovely'
-  await sendEmail(email, 'Your coaching app is ready 🤎', welcomeEmail(first, `${site}/.netlify/functions/login?t=${loginToken}`))
-  await pushTo(coachId, { title: 'New client 🎉', body: `${inv.full_name} paid and is all set up`, url: `/clients/${clientId}` }).catch(() => 0)
+  await sendEmail(email, 'Your coaching app is ready 🤎', welcomeEmail(first, `${site}/.netlify/functions/login?t=${loginToken}`, !!stripeIds.customer))
+  await pushTo(coachId, { title: 'New client 🎉', body: `${inv.full_name} ${stripeIds.customer ? 'paid and ' : ''}is all set up`, url: `/clients/${clientId}` }).catch(() => 0)
   return { ...inv, status: 'set_up', client_id: clientId }
 }
 

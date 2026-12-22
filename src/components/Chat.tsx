@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { callFn, supabase, upload, signedUrl } from '../lib/supabase'
 import type { Message } from '../lib/types'
 import { time } from '../lib/dates'
@@ -7,7 +7,10 @@ import { Icon } from './ui'
 
 const EMOJI = ['🤎', '😂', '🙌', '🔥', '😍']
 
-export default function Chat({ clientId, meId, placeholder = 'Write a message', compact = false }: { clientId: string; meId: string; placeholder?: string; compact?: boolean }) {
+/** Something that happened, shown in the conversation by date: a check-in, weigh-in or finished workout. */
+export interface ChatEvent { id: string; at: string; node: ReactNode }
+
+export default function Chat({ clientId, meId, placeholder = 'Write a message', compact = false, events = [] }: { clientId: string; meId: string; placeholder?: string; compact?: boolean; events?: ChatEvent[] }) {
   const [msgs, setMsgs] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -35,7 +38,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
     end.current?.scrollIntoView({ block: 'end' })
     const unread = msgs.filter((m) => m.sender_id !== meId && !m.read_at).map((m) => m.id)
     if (unread.length) supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread).then(() => {})
-  }, [msgs.length, meId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [msgs.length, events.length, meId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!recording) return
@@ -82,8 +85,10 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   return (
     <div className="stack" style={compact ? { height: '100%', gap: 0 } : undefined}>
       <div className="chat" style={compact ? { flex: 1, overflowY: 'auto', padding: 16 } : undefined}>
-        {msgs.length === 0 && <div className="empty">No messages yet. Say hi 🤍</div>}
-        {msgs.map((m) => {
+        {msgs.length === 0 && events.length === 0 && <div className="empty">No messages yet. Say hi 🤍</div>}
+        {[...msgs.map((m) => ({ at: m.created_at, m })), ...events.map((e) => ({ at: e.at, e }))].sort((a, b) => a.at.localeCompare(b.at)).map((it) => {
+          if ('e' in it) return <div key={'e' + it.e.id} className="chat-event">{it.e.node}</div>
+          const m = it.m
           const mine = m.sender_id === meId
           const rx = Object.values(m.reactions ?? {})
           return (

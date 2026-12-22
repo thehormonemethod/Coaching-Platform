@@ -3,7 +3,7 @@
 export interface Macros { kcal: number; protein: number; carbs: number; fat: number; fibre: number }
 export interface FoodLog extends Macros { id: string; client_id: string; day: string; meal: string; name: string; brand: string | null; barcode: string | null; amount: string | null; created_at: string }
 export interface RecipeBook { id: string; coach_id: string; title: string; description: string | null; colour: string; audience_tag: string | null; file_path: string | null; position: number; created_at: string }
-export interface Recipe { id: string; book_id: string; title: string; serves: number | null; kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fibre: number | null; ingredients: string | null; method: string | null; photo_path: string | null; position: number }
+export interface Recipe { id: string; book_id: string; title: string; serves: number | null; kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fibre: number | null; ingredients: string | null; method: string | null; photo_path: string | null; position: number; meals?: string[]; tags?: string[]; minutes?: number | null; video_url?: string | null }
 
 /** A product, with nutrition per 100 g (or 100 ml) and its serving size when known. */
 export interface Product { name: string; brand: string; barcode: string; per100: Macros; servingGrams: number | null; servingLabel: string }
@@ -65,4 +65,37 @@ export const round1 = (n: number) => Math.round(n * 10) / 10
 
 export function total(logs: Macros[]): Macros {
   return logs.reduce((a, l) => ({ kcal: a.kcal + Number(l.kcal), protein: a.protein + Number(l.protein), carbs: a.carbs + Number(l.carbs), fat: a.fat + Number(l.fat), fibre: a.fibre + Number(l.fibre) }), { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 })
+}
+
+/** Meals a recipe can be planned for, and the tags you can give it. */
+export const PLAN_MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks']
+export const RECIPE_TAGS = ['Easy reach', 'Batch cook', 'Dairy free', 'Gluten free', 'Vegetarian', 'Anti inflammatory']
+
+export interface PlanItem { id: string; client_id: string; day: string; meal: string; recipe_id: string; servings: number }
+
+/** Macros for a recipe at a number of serves. */
+export function recipeMacros(r: Recipe, servings = 1): Macros {
+  const s = Number(servings) || 1
+  return { kcal: Math.round((r.kcal ?? 0) * s), protein: round1((r.protein ?? 0) * s), carbs: round1((r.carbs ?? 0) * s), fat: round1((r.fat ?? 0) * s), fibre: round1((r.fibre ?? 0) * s) }
+}
+
+type TargetSource = { kcal_target: number | null; protein_target: number | null; carbs_target: number | null; fat_target: number | null; fibre_target: number | null; rest_targets?: Partial<Record<keyof Macros, number>> | null }
+/** The day's targets: the main targets on training days, rest-day targets (where set) on rest days. */
+export function targetsFor(p: TargetSource, rest: boolean): Partial<Record<keyof Macros, number>> {
+  const out: Partial<Record<keyof Macros, number>> = {}
+  for (const m of MACROS) {
+    const main = (p as unknown as Record<string, number | null>)[m.target]
+    const r = rest ? p.rest_targets?.[m.key] : undefined
+    const v = r ?? main
+    if (v) out[m.key] = Number(v)
+  }
+  return out
+}
+
+/** "Watch on Instagram" or similar, from a video link. */
+export function videoLabel(url: string) {
+  if (/instagram\.com/i.test(url)) return 'Watch on Instagram'
+  if (/tiktok\.com/i.test(url)) return 'Watch on TikTok'
+  if (/youtu\.?be/i.test(url)) return 'Watch on YouTube'
+  return 'Watch the video'
 }
