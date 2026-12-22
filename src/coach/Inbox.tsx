@@ -96,8 +96,8 @@ export default function Inbox() {
       return activity(b).localeCompare(activity(a))
     })
   const sel = data.clients.find((c) => c.id === id)
-  const cols = ['300px', 'minmax(320px, 1fr)']
-  if (sel && pane) cols.push('minmax(480px, 1.5fr)')
+  const cols = ['280px', 'minmax(340px, 1fr)']
+  if (sel && pane) cols.push('minmax(0, 1.3fr)')
   if (sel && info) cols.push('260px')
 
   return (

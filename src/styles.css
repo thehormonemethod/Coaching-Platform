@@ -179,12 +179,15 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .choice.on .dot { background: var(--berry); border-color: var(--berry); }
 
 /* ---------- Inbox power centre ---------- */
-.inbox { display: grid; height: calc(100vh - 32px); margin: 16px; gap: 12px; }
-.inbox > section, .inbox > aside { background: var(--paper); border: 1px solid var(--rose); border-radius: var(--r); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
-.inbox-tools { padding: 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--rose); }
+.main:has(> .inbox) { padding: 0; height: 100vh; overflow: hidden; }
+.inbox { display: grid; height: 100vh; position: sticky; top: 0; }
+.inbox > section, .inbox > aside { background: var(--paper); border-right: 1px solid var(--rose); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.inbox-tools { padding: 28px 20px 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--rose); }
 .inbox-scroll { flex: 1; overflow-y: auto; min-height: 0; }
 .inbox-list .item { border-radius: 0; padding: 12px 16px; align-items: flex-start; }
 .inbox-list .item.sel { background: var(--petal); }
+.inbox-list .item + .item { border-top: 1px solid var(--rose); }
+.inbox-chat { background: var(--blush) !important; }
 .inbox-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--rose); }
 .inbox-chat .chat { flex: 1; }
 .inbox-back { display: none; }
@@ -197,10 +200,13 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .event-top .icon-chip { width: 32px; height: 32px; }
 .stat-mini { display: grid; background: var(--paper); border-radius: 12px; padding: 6px 10px; min-width: 70px; }
 @media (max-width: 900px) {
-  .inbox { display: block; height: calc(100vh - 140px); margin: 12px; }
+  .main:has(> .inbox) { height: auto; overflow: visible; }
+  .inbox { display: block; height: calc(100vh - 80px); position: static; }
   .inbox > section, .inbox > aside { height: 100%; }
   .inbox.has-sel .inbox-list { display: none; }
   .inbox:not(.has-sel) .inbox-chat { display: none; }
   .inbox .inbox-pane, .inbox .inbox-info { position: fixed; inset: 0; z-index: 40; border-radius: 0; }
   .inbox-back { display: inline-flex; }
 }
+.inbox-pane [style*="span 2"] { grid-column: auto !important; }
+.inbox-pane .wrap, .inbox-pane > .inbox-scroll > div { max-width: none; }
