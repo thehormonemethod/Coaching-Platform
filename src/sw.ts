@@ -13,7 +13,7 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 
 self.addEventListener('push', (event) => {
   const data = (() => { try { return event.data?.json() ?? {} } catch { return { body: event.data?.text() } } })()
-  event.waitUntil(self.registration.showNotification(data.title || 'Sammie Coaching', {
+  event.waitUntil(self.registration.showNotification(data.title || 'The Hormone Method', {
     body: data.body || '', icon: '/icon-192.png', badge: '/icon-192.png', data: { url: data.url || '/' },
   }))
 })

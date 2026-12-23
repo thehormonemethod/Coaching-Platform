@@ -10,6 +10,7 @@ import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import { checkinStatus, weighinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
 import { IntakeCard } from './Intake'
+import InstallGuide from './InstallGuide'
 
 export default function Home() {
   const { profile } = useAuth()
@@ -52,6 +53,7 @@ export default function Home() {
         <div><p className="kicker">{nice(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1 style={{ fontSize: 34, marginTop: 6 }}>Hey <em className="accent">{first}</em></h1></div>
         <Link to="/me" aria-label="Me"><Avatar name={p.full_name} path={p.avatar_path} /></Link>
       </div>
+      <InstallGuide />
       <IntakeCard />
 
       <div className="hero">

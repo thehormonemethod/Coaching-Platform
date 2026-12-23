@@ -337,3 +337,14 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .proto-focus { margin: 10px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; } .proto-focus li::marker { color: var(--berry); font-weight: 700; }
 .proto-acc { border-bottom: 1px solid #EFEAEC; } .proto-acc:last-child { border-bottom: 0; }
 .proto-acc > button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 0; border: 0; background: none; font: 600 16px var(--sans); color: var(--ink); cursor: pointer; }
+
+/* ---------- Add to Home Screen guide ---------- */
+.install-guide { display: flex; flex-direction: column; width: min(440px, 100%); border-radius: 24px 24px 0 0; padding: 26px 22px calc(18px + env(safe-area-inset-bottom)); position: relative; }
+@media (min-width: 600px) { .install-guide { border-radius: 24px; margin-bottom: 40px; } }
+.install-step { display: flex; gap: 14px; align-items: flex-start; margin-top: 20px; padding: 16px; border-radius: 18px; background: var(--blush); }
+.install-step b { display: block; font-weight: 600; font-size: 17px; margin-top: 2px; }
+.install-ic { width: 46px; height: 46px; border-radius: 14px; background: #fff; color: var(--berry); display: flex; align-items: center; justify-content: center; flex: none; border: 1px solid var(--line); }
+.install-dots { display: flex; gap: 6px; justify-content: center; margin-top: 14px; }
+.install-dots i { width: 7px; height: 7px; border-radius: 99px; background: var(--rose); } .install-dots i.on { background: var(--berry); width: 20px; }
+.install-arrow { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); font-size: 26px; color: #fff; animation: install-bob 1.2s ease-in-out infinite; pointer-events: none; }
+@keyframes install-bob { 50% { transform: translate(-50%, 6px); } }
