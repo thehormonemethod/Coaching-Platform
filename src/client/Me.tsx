@@ -3,7 +3,8 @@ import { supabase, upload } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { metricSummary, useLoad } from '../lib/data'
 import { ProgressChart } from '../components/ProgressChart'
-import { enablePush, isInstalled, isIos, pushEnabled } from '../lib/push'
+import { enablePush, isInstalled, pushEnabled } from '../lib/push'
+import InstallGuide from './InstallGuide'
 import { Avatar } from '../components/ui'
 
 export default function Me() {
@@ -12,6 +13,7 @@ export default function Me() {
   const { data: metrics } = useLoad(() => metricSummary(p.id))
   const [push, setPush] = useState(false)
   const [msg, setMsg] = useState('')
+  const [guide, setGuide] = useState(false)
   const [pw, setPw] = useState('')
   useEffect(() => { pushEnabled().then(setPush) }, [])
 
@@ -37,7 +39,8 @@ export default function Me() {
         <h2>Reminders</h2>
         {push ? <div className="notice">Notifications are on 🤍</div> : <>
           <p className="small" style={{ margin: 0 }}>Get a nudge when your check-in is due and when Sammie messages you.</p>
-          {isIos() && !isInstalled() && <div className="notice small">On iPhone: tap the Share button, then <b>Add to Home Screen</b>. Open the app from your Home Screen, then come back here.</div>}
+          {!isInstalled() && <><div className="notice small">Pop the app on your Home Screen first, then open it from there and turn these on.</div><button className="btn ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setGuide(true)}>Show me how</button></>}
+          {guide && <InstallGuide force onClose={() => setGuide(false)} />}
           <button className="btn ghost" onClick={async () => { const r = await enablePush(); if (r === 'ok') setPush(true); else setMsg(r) }}>Turn on reminders</button>
         </>}
       </div>

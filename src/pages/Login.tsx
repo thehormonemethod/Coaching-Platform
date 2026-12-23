@@ -24,7 +24,7 @@ export default function Login() {
     <div className="center-page">
       <form className="card stack" style={{ width: 'min(420px, 100%)', padding: 32 }} onSubmit={go}>
         <div style={{ textAlign: 'center' }}>
-          <p className="kicker">Sammie Coaching</p>
+          <p className="kicker">The Hormone Method</p>
           <h1 style={{ marginTop: 10 }}>{mode === 'login' ? <>Welcome <em className="accent">back</em></> : <>Set up your <em className="accent">coach</em> login</>}</h1>
         </div>
         {!configured && <div className="notice small">This app isn't connected to its database yet.</div>}

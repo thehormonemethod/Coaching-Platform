@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
       manifest: {
-        name: 'Sammie Coaching',
-        short_name: 'Sammie',
-        description: 'Your coaching space with Sammie',
+        name: 'The Hormone Method',
+        short_name: 'The Hormone Method',
+        description: 'Your coaching space with Sammie at The Hormone Method',
         theme_color: '#F4F1EE',
         background_color: '#F4F1EE',
         display: 'standalone',
