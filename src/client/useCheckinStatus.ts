@@ -45,7 +45,7 @@ export async function checkinStatus(p: Profile) {
  */
 export async function weighinStatus(p: Profile) {
   const today = isoDay()
-  const weekly = { checkin_day: p.checkin_day, checkin_every: 1, checkin_anchor: p.checkin_anchor }
+  const weekly = { checkin_day: p.checkin_day, checkin_every: 1, checkin_anchor: null }
   let opened = addDaysIso(nextDueIso(weekly, today), -OPENS_DAYS_BEFORE)
   if (opened > today) opened = addDaysIso(opened, -7)
   const { data } = await supabase.from('checkins').select('id, submitted_at').eq('client_id', p.id).eq('kind', 'weighin').order('submitted_at', { ascending: false }).limit(1)

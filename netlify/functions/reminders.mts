@@ -20,7 +20,7 @@ export default async () => {
     if (isDueOn(c, addDaysIso(localDate, OPENS_DAYS_BEFORE)) && hour === 8) { kind = 'checkin-open'; msg = { ...msg, title: 'Check-in is open', body: `Hey ${first}, your check-in is open 🤎 Have it in by ${new Date(addDaysIso(localDate, OPENS_DAYS_BEFORE) + 'T12:00:00Z').toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })} 6pm.` } }
     if (isDueOn(c, localDate) && hour === 8) { kind = 'checkin-day'; daysSinceOpen = OPENS_DAYS_BEFORE; msg = { ...msg, title: 'Check-in due today', body: `Morning ${first}! Your check-in is due by 6pm today. Takes 5 minutes.` } }
     // Weekly weigh-in: 8am every week on the day check-ins open, unless this week's is already in
-    const weekly = { checkin_day: c.checkin_day, checkin_every: 1, checkin_anchor: c.checkin_anchor }
+    const weekly = { checkin_day: c.checkin_day, checkin_every: 1, checkin_anchor: null }
     if (!kind && hour === 8 && isDueOn(weekly, addDaysIso(localDate, OPENS_DAYS_BEFORE))) {
       const since = new Date(now.getTime() - hour * 3600000).toISOString()
       const { count } = await admin.from('checkins').select('id', { count: 'exact', head: true }).eq('client_id', c.id).eq('kind', 'weighin').gte('submitted_at', since)

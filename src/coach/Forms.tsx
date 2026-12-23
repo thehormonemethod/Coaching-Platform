@@ -1,3 +1,4 @@
+import { INTAKE_PRESETS } from '../lib/intakeForms'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useLoad } from '../lib/data'
@@ -20,6 +21,11 @@ export default function Forms() {
     const { data: f } = await supabase.from('checkin_forms').insert(row).select().single()
     reload(); if (f) setSelId(f.id)
   }
+  async function addIntake() {
+    const rows = INTAKE_PRESETS.filter((p) => !has('intake', p.title)).map((p) => ({ title: p.title, kind: 'intake', questions: p.questions }))
+    if (rows.length) await supabase.from('checkin_forms').insert(rows)
+    reload()
+  }
   const has = (k: string, t?: string) => data?.some((f) => (f.kind ?? 'checkin') === k && (!t || f.title === t))
   if (!data) return <Loading />
   return (
@@ -27,6 +33,7 @@ export default function Forms() {
       <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}><h1>Forms</h1>
         <span className="row" style={{ flexWrap: 'wrap' }}>
           {!has('checkin', 'Check In 2.0') && <button className="btn ghost" onClick={() => create('checkin2')}>+ Add Check In 2.0</button>}
+          {INTAKE_PRESETS.some((p) => !has('intake', p.title)) && <button className="btn ghost" onClick={addIntake}>+ Add my 3 intake forms</button>}
           {!has('weighin') && <button className="btn ghost" onClick={() => create('weighin')}>+ Add weekly weigh-in</button>}
           <button className="btn" onClick={() => create()}>+ New form</button>
         </span></div>
