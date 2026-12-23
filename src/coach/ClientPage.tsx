@@ -17,6 +17,7 @@ import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
 import HabitWeek from '../components/HabitWeek'
 import CheckinAnswers from '../components/CheckinAnswers'
+import OnboardingInfo from '../components/OnboardingInfo'
 import VoicePlayer from '../components/VoicePlayer'
 import { CycleOnDay, CycleSummary } from '../components/Cycle'
 import { cycleInfo, loadPeriods } from '../lib/cycle'
@@ -147,7 +148,7 @@ export function Overview({ c }: { c: Profile }) {
     const [metrics, notes, last, proto, periods] = await Promise.all([
       metricSummary(c.id),
       supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false }),
-      supabase.from('checkins').select('*').eq('client_id', c.id).neq('kind', 'weighin').order('submitted_at', { ascending: false }).limit(12),
+      supabase.from('checkins').select('*').eq('client_id', c.id).eq('kind', 'checkin').order('submitted_at', { ascending: false }).limit(12),
       supabase.from('protocols').select('*').eq('client_id', c.id).eq('status', 'live').order('created_at', { ascending: false }).limit(1),
       loadPeriods(c.id),
     ])
@@ -180,6 +181,10 @@ export function Overview({ c }: { c: Profile }) {
         {focus ? <FocusList items={focus.set.focus} statuses={focus.next?.focus_followup ?? {}} />
           : <Empty>No focus set yet. Add one when you review a check-in.</Empty>}
         <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${c.id}/checkins`)}>{focus?.next ? 'Follow up in check-in' : 'Open check-ins'}</button>
+      </div>
+      <div className="card">
+        <div className="between" style={{ marginBottom: 10 }}><h2>Onboarding forms</h2></div>
+        <OnboardingInfo c={c} />
       </div>
       <div className="card">
         <div className="between" style={{ marginBottom: 10 }}><h2>Cycle</h2><span className="small muted">{c.cycle_off ? 'Turned off' : 'Logged by her'}</span></div>
@@ -251,7 +256,7 @@ export function Checkins({ c }: { c: Profile }) {
     const { data: all } = await supabase.from('checkins').select('*').eq('client_id', c.id).order('submitted_at', { ascending: false })
     const rows = (all ?? []) as Checkin[]
     weighins.current = rows.filter((x) => x.kind === 'weighin')
-    return rows.filter((x) => x.kind !== 'weighin')
+    return rows.filter((x) => x.kind === 'checkin')
   }, [c.id])
   const [review, setReview] = useState('')
   const [editing, setEditing] = useState(false)

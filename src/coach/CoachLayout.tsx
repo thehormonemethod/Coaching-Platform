@@ -24,7 +24,7 @@ export default function CoachLayout() {
   useEffect(() => {
     if (!profile) return
     Promise.all([
-      supabase.from('checkins').select('id', { count: 'exact', head: true }).neq('kind', 'weighin').is('reviewed_at', null),
+      supabase.from('checkins').select('id', { count: 'exact', head: true }).eq('kind', 'checkin').is('reviewed_at', null),
       supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null).neq('sender_id', profile.id),
     ]).then(([a, b]) => setCounts({ review: a.count ?? 0, unread: b.count ?? 0 }))
   }, [profile, loc.pathname])

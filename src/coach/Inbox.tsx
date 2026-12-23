@@ -8,7 +8,7 @@ import { ago, isoDay, nice } from '../lib/dates'
 import { missedSince } from '../lib/schedule'
 import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import Chat, { type ChatEvent } from '../components/Chat'
-import CheckinAnswers from '../components/CheckinAnswers'
+import OnboardingInfo from '../components/OnboardingInfo'
 import ClientWorkouts from './ClientWorkouts'
 import ClientNutrition from './ClientNutrition'
 import { Checkins, Overview, Progress } from './ClientPage'
@@ -246,10 +246,6 @@ function shortLabel(q: Question) {
 
 /** Their onboarding answers, kept beside you while you work through their dashboard. */
 function InfoPanel({ c, onClose, onOpen }: { c: Profile; onClose: () => void; onOpen: () => void }) {
-  const { data } = useLoad(async () => {
-    const { data } = await supabase.from('checkins').select('*').eq('client_id', c.id).eq('kind', 'intake').order('submitted_at', { ascending: false }).limit(1)
-    return ((data ?? [])[0] ?? null) as Checkin | null
-  }, [c.id])
   return (
     <aside className="inbox-info" aria-label="Client info">
       <div className="inbox-head"><b style={{ flex: 1 }}>Info</b><button className="iconbtn" aria-label="Close info" onClick={onClose}><Icon name="x" size={18} /></button></div>
@@ -262,7 +258,8 @@ function InfoPanel({ c, onClose, onOpen }: { c: Profile; onClose: () => void; on
           {c.contraception && <span className="small" style={{ padding: '8px 12px', borderRadius: 10, background: '#F6EBDD' }}><b>Contraception or HRT</b><br />{c.contraception}</span>}
           <button className="linkbtn small" style={{ alignSelf: 'flex-start' }} onClick={onOpen}>Edit details</button>
         </div>
-        {data === undefined ? <Loading /> : data ? <CheckinAnswers c={data} /> : <Empty>{c.full_name.split(' ')[0]} hasn't filled in her onboarding form yet.</Empty>}
+        <p className="kicker" style={{ marginBottom: 10 }}>Onboarding forms</p>
+        <OnboardingInfo c={c} />
       </div>
     </aside>
   )
