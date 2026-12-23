@@ -16,7 +16,7 @@ export default async (req: Request) => {
   let found: Record<string, unknown> | undefined
   try {
     const list = await stripe('checkout/sessions', { 'customer_details[email]': inv.email, limit: '50' }, 'GET') as { data?: Record<string, unknown>[] }
-    found = (list.data ?? []).find((s) => s.client_reference_id === inv.id && s.status === 'complete' && s.payment_status === 'paid')
+    found = (list.data ?? []).find((s) => s.client_reference_id === inv.id && s.status === 'complete' && (s.payment_status === 'paid' || s.payment_status === 'no_payment_required'))
   } catch (e) { return json({ error: `Couldn't check Stripe: ${(e as Error).message}` }, 502) }
   if (!found) return json({ error: `Stripe doesn't show a payment for ${inv.full_name} yet` }, 404)
 
