@@ -1,5 +1,6 @@
 -- 012: cycle tracker. Clients log the first day of each period; the app works out the rest.
 alter table public.profiles add column if not exists cycle_off boolean not null default false; -- client is not cycling right now
+alter table public.profiles add column if not exists contraception text; -- e.g. The pill, Mirena. Shown to the coach as a reminder
 
 create table if not exists public.period_starts (
   client_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,

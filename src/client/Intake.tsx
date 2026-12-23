@@ -69,6 +69,9 @@ export default function IntakePage() {
       // A last period date in the intake starts her cycle tracker.
       const lp = qs.find((q) => q.type === 'date' && /period/i.test(q.label) && typeof clean[q.id] === 'string')
       if (lp && String(clean[lp.id]) <= isoDay()) await supabase.from('period_starts').upsert({ client_id: p.id, day: clean[lp.id] })
+      // Her contraception answer becomes a reminder on her profile for Sammie.
+      const bc = clean.contraception
+      if (typeof bc === 'string' && bc && bc !== 'None') await supabase.from('profiles').update({ contraception: bc }).eq('id', p.id)
       callFn('notify', { new_checkin_id: c.id }).catch(() => {})
       nav('/')
     } catch (e) { setErr((e as Error).message); setBusy(false) }

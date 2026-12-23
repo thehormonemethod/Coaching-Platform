@@ -182,7 +182,8 @@ export function Overview({ c }: { c: Profile }) {
       </div>
       <div className="card">
         <div className="between" style={{ marginBottom: 10 }}><h2>Cycle</h2><span className="small muted">{c.cycle_off ? 'Turned off' : 'Logged by her'}</span></div>
-        {c.cycle_off ? <p className="small muted" style={{ margin: 0 }}>She's said she isn't cycling right now (pregnant, menopause or contraception).</p>
+        {c.contraception && <div className="small" style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: '#F6EBDD' }}>On <b>{c.contraception}</b></div>}
+        {c.cycle_off ? <p className="small muted" style={{ margin: 0 }}>Cycle tracking is off for her. Turn it back on in Settings.</p>
           : cyc ? <CycleSummary info={cyc} nextCheckin={cycleInfo(data.periods, nextDueIso(c, isoDay()))} />
           : <p className="small muted" style={{ margin: 0 }}>Nothing logged yet. She logs the first day of each period in her app, under Your cycle on Home.</p>}
       </div>
@@ -507,6 +508,7 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
       height_cm: f.height_cm || null, status: f.status, plan_name: f.plan_name || null, start_date: f.start_date || null,
       end_date: f.end_date || null, checkin_form_id: f.checkin_form_id || null, checkin_day: Number(f.checkin_day), checkin_every: f.checkin_every || 1, checkin_anchor: f.checkin_anchor || null,
       intake_form_ids: f.intake_form_ids ?? [],
+      cycle_off: !!f.cycle_off, contraception: f.contraception?.trim() || null,
       timezone: f.timezone, tags: f.tagText.split(',').map((t) => t.trim()).filter(Boolean),
     }).eq('id', c.id)
     setMsg(error ? error.message : 'Saved'); if (!error) onSaved()
@@ -559,6 +561,15 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
               })}</div>
             : <span className="small muted">None yet. In Forms, tick "Intake form" on a form to use it here.</span>}
         </div>
+        <h2 style={{ marginTop: 8 }}>Cycle</h2>
+        <label className="row" style={{ gap: 10, cursor: 'pointer' }}>
+          <input type="checkbox" checked={!f.cycle_off} onChange={(e) => set('cycle_off', !e.target.checked)} style={{ width: 20, height: 20 }} />
+          <span>Track her cycle <span className="small muted">(turn off if she has no cycle, is pregnant or in menopause)</span></span>
+        </label>
+        <label className="field">Contraception or HRT (a reminder for you)
+          <input list="contraception-options" value={f.contraception ?? ''} placeholder="None" onChange={(e) => set('contraception', e.target.value)} />
+          <datalist id="contraception-options">{['The pill', 'Hormonal IUD (e.g. Mirena)', 'Copper IUD', 'Implant', 'Injection', 'Vaginal ring', 'HRT'].map((o) => <option key={o} value={o} />)}</datalist>
+        </label>
         {field('Time zone', 'timezone')}
         <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
         {msg && <div style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</div>}

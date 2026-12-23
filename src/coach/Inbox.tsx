@@ -258,6 +258,8 @@ function InfoPanel({ c, onClose, onOpen }: { c: Profile; onClose: () => void; on
           <span className="small"><b>Email</b><br />{c.email}</span>
           {c.start_date && <span className="small"><b>Started</b><br />{nice(c.start_date)}</span>}
           {c.end_date && <span className="small"><b>Ends</b><br />{nice(c.end_date)}</span>}
+          <span className="small"><b>Cycle</b><br />{c.cycle_off ? 'Not tracking' : 'Tracking her cycle'}</span>
+          {c.contraception && <span className="small" style={{ padding: '8px 12px', borderRadius: 10, background: '#F6EBDD' }}><b>Contraception or HRT</b><br />{c.contraception}</span>}
           <button className="linkbtn small" style={{ alignSelf: 'flex-start' }} onClick={onOpen}>Edit details</button>
         </div>
         {data === undefined ? <Loading /> : data ? <CheckinAnswers c={data} /> : <Empty>{c.full_name.split(' ')[0]} hasn't filled in her onboarding form yet.</Empty>}
