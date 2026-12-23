@@ -29,6 +29,7 @@ import PlanWeek from './client/PlanWeek'
 import IntakePage from './client/Intake'
 import Onboarding from './coach/Onboarding'
 import SetPassword from './pages/SetPassword'
+import ProtocolPrint from './pages/ProtocolPrint'
 
 function Gate() {
   const { session, profile, loading } = useAuth()
@@ -41,6 +42,7 @@ function Gate() {
   }
   if (profile.role === 'coach') return (
     <Routes>
+      <Route path="protocol/:id" element={<ProtocolPrint />} />
       <Route element={<CoachLayout />}>
         <Route index element={<CoachHome />} />
         <Route path="clients" element={<Clients />} />
@@ -61,6 +63,7 @@ function Gate() {
   )
   return (
     <Routes>
+      <Route path="protocol/:id" element={<ProtocolPrint />} />
       <Route element={<ClientLayout />}>
         <Route index element={<Home />} />
         <Route path="train" element={<Train />} />
