@@ -17,6 +17,7 @@ import GroupPage from './coach/Groups'
 import ResourcesPage from './coach/ResourcesPage'
 import CoachSettings from './coach/CoachSettings'
 import ClientLayout from './client/ClientLayout'
+import CyclePage from './client/CyclePage'
 import Home from './client/Home'
 import CheckinPage from './client/CheckinPage'
 import WeighinPage from './client/WeighinPage'
@@ -76,6 +77,7 @@ function Gate() {
         <Route path="chat" element={<ChatPage />} />
         <Route path="me" element={<Me />} />
         <Route path="intake/:id" element={<IntakePage />} />
+        <Route path="cycle" element={<CyclePage />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Route>
     </Routes>

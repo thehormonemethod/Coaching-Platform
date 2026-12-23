@@ -11,6 +11,7 @@ import { checkinStatus, weighinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
 import { IntakeCard } from './Intake'
 import InstallGuide from './InstallGuide'
+import { CycleCard } from './CyclePage'
 
 export default function Home() {
   const { profile } = useAuth()
@@ -78,6 +79,7 @@ export default function Home() {
         </span>
         {data.weigh.state !== 'done' && <span className="btn sm">Start</span>}
       </Link>
+      <CycleCard />
 
       {data.wdays.filter((d) => d.workout).map((d) => (
         <Link key={d.id} to={`/train/${d.workout!.id}?day=${d.id}`} className="card tight row" style={{ textDecoration: 'none', color: 'inherit' }}>

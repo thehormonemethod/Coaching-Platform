@@ -17,6 +17,8 @@ import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
 import HabitWeek from '../components/HabitWeek'
 import CheckinAnswers from '../components/CheckinAnswers'
+import { CycleOnDay, CycleSummary } from '../components/Cycle'
+import { cycleInfo, loadPeriods } from '../lib/cycle'
 import TaskList, { AddTask } from './TaskList'
 import ProtocolViewer from '../components/ProtocolViewer'
 import ProtocolBuilder from './ProtocolBuilder'
@@ -141,13 +143,14 @@ export function Overview({ c }: { c: Profile }) {
   const nav = useNavigate()
   const [habitCount, setHabitCount] = useState<[number, number]>([0, 0])
   const { data } = useLoad(async () => {
-    const [metrics, notes, last, proto] = await Promise.all([
+    const [metrics, notes, last, proto, periods] = await Promise.all([
       metricSummary(c.id),
       supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('checkins').select('*').eq('client_id', c.id).neq('kind', 'weighin').order('submitted_at', { ascending: false }).limit(12),
       supabase.from('protocols').select('*').eq('client_id', c.id).eq('status', 'live').order('created_at', { ascending: false }).limit(1),
+      loadPeriods(c.id),
     ])
-    return { metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
+    return { periods, metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
   }, [c.id])
   const [noteDraft, setNoteDraft] = useState('')
   const [notes, setNotes] = useState<Note[]>([])
@@ -165,6 +168,7 @@ export function Overview({ c }: { c: Profile }) {
   const a = age(c.birth_date)
   const body = [c.sex, a ? `${a} yrs` : '', c.height_cm ? `${c.height_cm} cm` : ''].filter(Boolean).join(' · ') || 'Not set'
   const focus = currentFocus(data.recent)
+  const cyc = c.cycle_off ? null : cycleInfo(data.periods)
   return (
     <div className="grid">
       <div className="card" style={{ border: '1.5px solid var(--pink)' }}>
@@ -175,6 +179,12 @@ export function Overview({ c }: { c: Profile }) {
         {focus ? <FocusList items={focus.set.focus} statuses={focus.next?.focus_followup ?? {}} />
           : <Empty>No focus set yet. Add one when you review a check-in.</Empty>}
         <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${c.id}/checkins`)}>{focus?.next ? 'Follow up in check-in' : 'Open check-ins'}</button>
+      </div>
+      <div className="card">
+        <div className="between" style={{ marginBottom: 10 }}><h2>Cycle</h2><span className="small muted">{c.cycle_off ? 'Turned off' : 'Logged by her'}</span></div>
+        {c.cycle_off ? <p className="small muted" style={{ margin: 0 }}>She's said she isn't cycling right now (pregnant, menopause or contraception).</p>
+          : cyc ? <CycleSummary info={cyc} nextCheckin={cycleInfo(data.periods, nextDueIso(c, isoDay()))} />
+          : <p className="small muted" style={{ margin: 0 }}>Nothing logged yet. She logs the first day of each period in her app, under Your cycle on Home.</p>}
       </div>
       <div className="card stack">
         <div className="row">
@@ -301,6 +311,7 @@ export function Checkins({ c }: { c: Profile }) {
       {sel && (
         <div className="card stack" style={{ gridColumn: 'span 2' }}>
           <p className="kicker">Check-in · {nice(sel.submitted_at, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <CycleOnDay clientId={c.id} iso={sel.submitted_at} />
           <CheckinAnswers c={sel} />
           {(() => {
             // The weigh-in from the same week: up to 6 days before, or the day after

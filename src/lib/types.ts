@@ -28,6 +28,7 @@ export interface Profile {
   fibre_target: number | null
   rest_targets?: Partial<Record<'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', number>> | null
   nutrition_notes?: string | null
+  cycle_off?: boolean
   tags: string[]
   intake_form_ids: string[]
   last_active_at: string | null
