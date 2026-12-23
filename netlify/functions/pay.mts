@@ -66,6 +66,10 @@ export default async (req: Request) => {
       client_reference_id: inv.id,
       'metadata[invite_id]': inv.id,
       'subscription_data[metadata][invite_id]': inv.id,
+      // Lets a client type a Stripe promotion code (e.g. one Sammie uses to test on herself).
+      allow_promotion_codes: 'true',
+      // With a 100% off code there is nothing to pay, so don't ask for a card.
+      payment_method_collection: 'if_required',
       success_url: `${site}/?joined=1`,
       cancel_url: `${site}/.netlify/functions/pay?i=${inv.id}&t=${inv.token}&back=1`,
     })
