@@ -1,3 +1,4 @@
+import VoicePlayer from './VoicePlayer'
 import { useState } from 'react'
 import { signedUrl, supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -47,7 +48,7 @@ export function ResourceViewer({ r, onClose, onEdit }: { r: Resource; onClose: (
     <Modal title={r.title} onClose={onClose}>
       {yt ? <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 14, overflow: 'hidden' }}><iframe src={`https://www.youtube-nocookie.com/embed/${yt}`} title={r.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} /></div>
         : r.kind === 'video' && src ? <video src={src} controls playsInline style={{ width: '100%', borderRadius: 14, background: 'var(--espresso)' }} />
-        : r.kind === 'audio' && src ? <audio src={src} controls style={{ width: '100%' }} />
+        : r.kind === 'audio' && src ? <VoicePlayer src={src} style={{ width: '100%' }} />
         : src ? <a className="btn" href={src} target="_blank" rel="noreferrer"><Icon name={r.kind === 'pdf' ? 'doc' : 'expand'} />{r.kind === 'pdf' ? 'Open the guide' : 'Open link'}</a>
         : r.file_path ? <Loading /> : null}
       {r.description && <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{r.description}</p>}

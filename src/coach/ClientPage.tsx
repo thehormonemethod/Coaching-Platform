@@ -17,6 +17,7 @@ import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
 import HabitWeek from '../components/HabitWeek'
 import CheckinAnswers from '../components/CheckinAnswers'
+import VoicePlayer from '../components/VoicePlayer'
 import { CycleOnDay, CycleSummary } from '../components/Cycle'
 import { cycleInfo, loadPeriods } from '../lib/cycle'
 import TaskList, { AddTask } from './TaskList'
@@ -394,7 +395,7 @@ export function Checkins({ c }: { c: Profile }) {
 
 export function ReviewAudio({ path }: { path: string }) {
   const url = useSigned('attachments', path)
-  return url ? <audio controls src={url} style={{ maxWidth: '100%' }} /> : null
+  return url ? <VoicePlayer src={url} style={{ maxWidth: '100%' }} /> : null
 }
 
 /** Show text with any web links clickable. */
