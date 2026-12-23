@@ -17,7 +17,7 @@ import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
 import HabitWeek from '../components/HabitWeek'
 import CheckinAnswers from '../components/CheckinAnswers'
-import OnboardingInfo from '../components/OnboardingInfo'
+import OnboardingInfo, { loadOnboarding } from '../components/OnboardingInfo'
 import VoicePlayer from '../components/VoicePlayer'
 import { CycleOnDay, CycleSummary } from '../components/Cycle'
 import { cycleInfo, loadPeriods } from '../lib/cycle'
@@ -145,14 +145,15 @@ export function Overview({ c }: { c: Profile }) {
   const nav = useNavigate()
   const [habitCount, setHabitCount] = useState<[number, number]>([0, 0])
   const { data } = useLoad(async () => {
-    const [metrics, notes, last, proto, periods] = await Promise.all([
+    const [metrics, notes, last, proto, periods, onb] = await Promise.all([
       metricSummary(c.id),
       supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('checkins').select('*').eq('client_id', c.id).eq('kind', 'checkin').order('submitted_at', { ascending: false }).limit(12),
       supabase.from('protocols').select('*').eq('client_id', c.id).eq('status', 'live').order('created_at', { ascending: false }).limit(1),
       loadPeriods(c.id),
+      loadOnboarding(c),
     ])
-    return { periods, metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
+    return { onb, periods, metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
   }, [c.id])
   const [noteDraft, setNoteDraft] = useState('')
   const [notes, setNotes] = useState<Note[]>([])
@@ -173,26 +174,6 @@ export function Overview({ c }: { c: Profile }) {
   const cyc = c.cycle_off ? null : cycleInfo(data.periods)
   return (
     <div className="grid">
-      <div className="card" style={{ border: '1.5px solid var(--pink)' }}>
-        <div className="between" style={{ marginBottom: 6 }}>
-          <h2>Focus until next check-in</h2>
-          {focus && <span className="small muted">Set {nice(focus.set.reviewed_at)} · due {nice(nextDueIso(c, isoDay()))}</span>}
-        </div>
-        {focus ? <FocusList items={focus.set.focus} statuses={focus.next?.focus_followup ?? {}} />
-          : <Empty>No focus set yet. Add one when you review a check-in.</Empty>}
-        <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${c.id}/checkins`)}>{focus?.next ? 'Follow up in check-in' : 'Open check-ins'}</button>
-      </div>
-      <div className="card">
-        <div className="between" style={{ marginBottom: 10 }}><h2>Onboarding forms</h2></div>
-        <OnboardingInfo c={c} />
-      </div>
-      <div className="card">
-        <div className="between" style={{ marginBottom: 10 }}><h2>Cycle</h2><span className="small muted">{c.cycle_off ? 'Turned off' : 'Logged by her'}</span></div>
-        {c.contraception && <div className="small" style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: '#F6EBDD' }}>On <b>{c.contraception}</b></div>}
-        {c.cycle_off ? <p className="small muted" style={{ margin: 0 }}>Cycle tracking is off for her. Turn it back on in Settings.</p>
-          : cyc ? <CycleSummary info={cyc} nextCheckin={cycleInfo(data.periods, nextDueIso(c, isoDay()))} />
-          : <p className="small muted" style={{ margin: 0 }}>Nothing logged yet. She logs the first day of each period in her app, under Your cycle on Home.</p>}
-      </div>
       <div className="card stack">
         <div className="row">
           <Avatar name={c.full_name} path={c.avatar_path} size="lg" />
@@ -204,26 +185,17 @@ export function Overview({ c }: { c: Profile }) {
           <span className="muted">Last check-in</span><span>{data.last ? ago(data.last.submitted_at) : 'Not yet'}</span>
           <span className="muted">Last active</span><span>{ago(c.last_active_at)}</span>
           <span className="muted">Started</span><span>{nice(c.start_date, { day: 'numeric', month: 'short', year: 'numeric' }) || 'Not set'}</span>
+          <span className="muted">Onboarding</span><Link to={`/clients/${c.id}/settings#onboarding`}>{data.onb.rows.length ? `${data.onb.rows.filter((r) => r.sub).length} of ${data.onb.rows.length} forms done` : 'No forms set'}</Link>
           <span className="muted">Finishes</span><span>{c.end_date ? nice(c.end_date, { day: 'numeric', month: 'short', year: 'numeric' }) : <Link to={`/clients/${c.id}/settings`}>Set duration</Link>}</span>
         </div>
       </div>
-
-      <div className="card stack">
-        <div className="between"><h2>Coach notes</h2><span className="small muted">Only you see these</span></div>
-        <form onSubmit={addNote} className="row"><label className="hide" htmlFor="note">New note</label><input id="note" placeholder="Add a note" value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} /><button className="btn sm" aria-label="Add note"><Icon name="plus" /></button></form>
-        {notes.length === 0 ? <Empty>No notes yet</Empty> : notes.map((n) => (
-          <div key={n.id} className="soft row" style={{ alignItems: 'flex-start' }}>
-            <div style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{n.body}<div className="small muted">{nice(n.created_at)}</div></div>
-            <button className="iconbtn" aria-label="Delete note" onClick={() => delNote(n)}><Icon name="trash" size={18} /></button>
-          </div>
-        ))}
-      </div>
-
       <div className="card">
-        <div className="between" style={{ marginBottom: 8 }}><h2>Measurements</h2><Link to={`/clients/${c.id}/progress`} className="small">All progress</Link></div>
-        <ProgressChart metrics={data.metrics} />
+        <div className="between" style={{ marginBottom: 10 }}><h2>Cycle</h2><span className="small muted">{c.cycle_off ? 'Turned off' : 'Logged by her'}</span></div>
+        {c.contraception && <div className="small" style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: '#F6EBDD' }}>On <b>{c.contraception}</b></div>}
+        {c.cycle_off ? <p className="small muted" style={{ margin: 0 }}>Cycle tracking is off for her. Turn it back on in Settings.</p>
+          : cyc ? <CycleSummary info={cyc} nextCheckin={cycleInfo(data.periods, nextDueIso(c, isoDay()))} />
+          : <p className="small muted" style={{ margin: 0 }}>Nothing logged yet. She logs the first day of each period in her app, under Your cycle on Home.</p>}
       </div>
-
       <div className="card stack">
         <div className="between"><h2>Check-in schedule</h2><Link to={`/clients/${c.id}/settings`} className="small">Change</Link></div>
         <div className="soft" style={{ background: 'var(--petal)' }}>
@@ -234,12 +206,33 @@ export function Overview({ c }: { c: Profile }) {
         {data.last ? <div className="small">Last sent {ago(data.last.submitted_at).toLowerCase()} · {data.last.reviewed_at ? 'reviewed' : <b style={{ color: 'var(--berry)' }}>waiting for your review</b>}</div> : <div className="small muted">No check-ins yet</div>}
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => nav(`/clients/${c.id}/checkins`)}>Open check-ins</button>
       </div>
-
+      <div className="card" style={{ border: '1.5px solid var(--pink)' }}>
+        <div className="between" style={{ marginBottom: 6 }}>
+          <h2>Focus until next check-in</h2>
+          {focus && <span className="small muted">Set {nice(focus.set.reviewed_at)} · due {nice(nextDueIso(c, isoDay()))}</span>}
+        </div>
+        {focus ? <FocusList items={focus.set.focus} statuses={focus.next?.focus_followup ?? {}} />
+          : <Empty>No focus set yet. Add one when you review a check-in.</Empty>}
+        <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${c.id}/checkins`)}>{focus?.next ? 'Follow up in check-in' : 'Open check-ins'}</button>
+      </div>
+      <div className="card stack">
+        <div className="between"><h2>Coach notes</h2><span className="small muted">Only you see these</span></div>
+        <form onSubmit={addNote} className="row"><label className="hide" htmlFor="note">New note</label><input id="note" placeholder="Add a note" value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} /><button className="btn sm" aria-label="Add note"><Icon name="plus" /></button></form>
+        {notes.length === 0 ? <Empty>No notes yet</Empty> : notes.map((n) => (
+          <div key={n.id} className="soft row" style={{ alignItems: 'flex-start' }}>
+            <div style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{n.body}<div className="small muted">{nice(n.created_at)}</div></div>
+            <button className="iconbtn" aria-label="Delete note" onClick={() => delNote(n)}><Icon name="trash" size={18} /></button>
+          </div>
+        ))}
+      </div>
+      <div className="card">
+        <div className="between" style={{ marginBottom: 8 }}><h2>Measurements</h2><Link to={`/clients/${c.id}/progress`} className="small">All progress</Link></div>
+        <ProgressChart metrics={data.metrics} />
+      </div>
       <div className="card">
         <div className="between" style={{ marginBottom: 8 }}><h2>Habits</h2><span className="small"><b>{habitCount[0]}/{habitCount[1]}</b> done today</span></div>
         <HabitWeek clientId={c.id} onCount={(d, t) => (d !== habitCount[0] || t !== habitCount[1]) && setHabitCount([d, t])} />
       </div>
-
       <div className="card stack">
         <h2>Current protocol</h2>
         {data.proto ? <ProtocolRow p={data.proto} current /> : <Empty>No protocol uploaded yet</Empty>}
@@ -506,6 +499,7 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
   const navigate = useNavigate()
   const first = c.full_name.split(' ')[0]
   useEffect(() => { supabase.from('checkin_forms').select('*').order('created_at').then(({ data }) => setForms((data ?? []) as CheckinForm[])) }, [])
+  useEffect(() => { if (window.location.hash === '#onboarding') setTimeout(() => document.getElementById('onboarding')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400) }, [])
   const set = (k: string, v: unknown) => setF({ ...f, [k]: v })
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -580,6 +574,10 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
         <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
         {msg && <div style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</div>}
       </form>
+      <div className="card stack" id="onboarding">
+        <h2>Onboarding forms</h2>
+        <OnboardingInfo c={c} />
+      </div>
       <div className="card stack">
         <h2>Login</h2>
         <div className="small">Email: <b>{c.email}</b></div>
