@@ -54,7 +54,7 @@ export function fmtChange(a: number, b: number, unit = 'kg') {
 
 /** Current (newest) protocol per client, for end dates */
 export async function currentProtocols() {
-  const { data } = await supabase.from('protocols').select('id, client_id, title, ends_on, created_at').order('created_at', { ascending: false })
+  const { data } = await supabase.from('protocols').select('id, client_id, title, ends_on, created_at').eq('status', 'live').order('created_at', { ascending: false })
   const map: Record<string, { id: string; title: string; ends_on: string | null }> = {}
   for (const p of (data ?? []) as { id: string; client_id: string; title: string; ends_on: string | null }[]) if (!map[p.client_id]) map[p.client_id] = p
   return map

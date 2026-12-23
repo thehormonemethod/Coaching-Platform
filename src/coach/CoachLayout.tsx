@@ -13,6 +13,8 @@ export default function CoachLayout() {
   const [counts, setCounts] = useState({ review: 0, unread: 0 })
   const [groups, setGroups] = useState<Group[]>([])
   const [newGroup, setNewGroup] = useState(false)
+  const [menu, setMenu] = useState(false)
+  useEffect(() => { setMenu(false) }, [loc.pathname])
   useEffect(() => {
     const load = () => supabase.from('groups').select('*').eq('archived', false).order('created_at').then(({ data }) => setGroups((data ?? []) as Group[]))
     load(); window.addEventListener('groups-changed', load)
@@ -41,8 +43,19 @@ export default function CoachLayout() {
     </NavLink>
   )
 
+  const tab = (to: string, icon: string, label: string, badge = 0) => (
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
+      <span className="ic" style={{ position: 'relative' }}><Icon name={icon} />{badge > 0 && <span className="badge" style={{ position: 'absolute', top: -4, right: -2, fontSize: 10, padding: '0 5px', minWidth: 16 }}>{badge}</span>}</span>{label}
+    </NavLink>
+  )
+
   return (
-    <div className="shell">
+    <div className={'shell' + (menu ? ' menu-open' : '')}>
+      <header className="coach-top">
+        <div className="brand">Sammie <em className="accent">Coaching</em></div>
+        <button className="btn ghost sm" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? 'Close' : 'Menu'}</button>
+      </header>
+      {menu && <div className="coach-menu-back" onClick={() => setMenu(false)} />}
       <nav className="side" aria-label="Main">
         <div className="brand">Sammie <em className="accent">Coaching</em><div className="small muted" style={{ fontFamily: 'var(--sans)', marginTop: 4 }}>Coach portal</div></div>
         {link('/', 'grid', 'Overview')}
@@ -66,6 +79,13 @@ export default function CoachLayout() {
         {newGroup && <NewGroup onClose={() => setNewGroup(false)} />}
       </nav>
       <main className="main"><Outlet /></main>
+      <div className="tabbar coach-tabbar"><nav aria-label="Quick">
+        {tab('/', 'grid', 'Overview')}
+        {tab('/messages', 'chat', 'Messages', counts.unread)}
+        {tab('/checkins', 'check', 'Check-ins', counts.review)}
+        {tab('/tasks', 'list', 'Tasks')}
+        {tab('/clients', 'users', 'Clients')}
+      </nav></div>
     </div>
   )
 }

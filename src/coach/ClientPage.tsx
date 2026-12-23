@@ -19,6 +19,8 @@ import HabitWeek from '../components/HabitWeek'
 import CheckinAnswers from '../components/CheckinAnswers'
 import TaskList, { AddTask } from './TaskList'
 import ProtocolViewer from '../components/ProtocolViewer'
+import ProtocolBuilder from './ProtocolBuilder'
+import { focusOf, type PBlock } from '../lib/protocol'
 import { currentFocus, FocusList, previousFocus, STATUS, type FollowStatus } from '../components/Focus'
 
 const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['workouts', 'Workouts'], ['nutrition', 'Nutrition'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['tasks', 'Tasks'], ['settings', 'Settings']]
@@ -52,7 +54,7 @@ export default function ClientPage() {
       {tab === 'workouts' && <ClientWorkouts c={client} />}
       {tab === 'nutrition' && <ClientNutrition c={client} onSaved={reload} />}
       {tab === 'habits' && <Habits c={client} />}
-      {tab === 'protocols' && <Protocols c={client} />}
+      {tab === 'protocols' && <ProtocolBuilder c={client} />}
       {tab === 'messages' && <Messages c={client} />}
       {tab === 'progress' && <Progress c={client} />}
       {tab === 'tasks' && <ClientTasks c={client} />}
@@ -143,7 +145,7 @@ export function Overview({ c }: { c: Profile }) {
       metricSummary(c.id),
       supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('checkins').select('*').eq('client_id', c.id).neq('kind', 'weighin').order('submitted_at', { ascending: false }).limit(12),
-      supabase.from('protocols').select('*').eq('client_id', c.id).order('created_at', { ascending: false }).limit(1),
+      supabase.from('protocols').select('*').eq('client_id', c.id).eq('status', 'live').order('created_at', { ascending: false }).limit(1),
     ])
     return { metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
   }, [c.id])
@@ -243,6 +245,10 @@ export function Checkins({ c }: { c: Profile }) {
   const [editing, setEditing] = useState(false)
   const [focus, setFocus] = useState<string[]>([])
   const [focusDraft, setFocusDraft] = useState('')
+  const { data: protoFocus } = useLoad(async () => {
+    const { data } = await supabase.from('protocols').select('blocks').eq('client_id', c.id).eq('status', 'live').not('blocks', 'is', null).order('created_at', { ascending: false }).limit(1)
+    return focusOf(((data ?? [])[0] as { blocks: PBlock[] } | undefined)?.blocks)
+  }, [c.id])
   const [audio, setAudio] = useState<File | null>(null)
   const [recording, setRecording] = useState(false)
   const [rec] = useState(() => ({ r: null as VoiceRecorder | null }))
@@ -341,6 +347,7 @@ export function Checkins({ c }: { c: Profile }) {
                   <input id="focus-new" placeholder="e.g. Protein at breakfast every day" value={focusDraft} onChange={(e) => setFocusDraft(e.target.value)} />
                   <button className="btn ghost">Add</button>
                 </form>
+                {(protoFocus ?? []).some((t) => !focus.includes(t)) && <button className="linkbtn small" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => setFocus([...focus, ...(protoFocus ?? []).filter((t) => !focus.includes(t))])}>+ Add the focus from her protocol</button>}
               </div>
               {audio && <div className="row small"><audio controls src={URL.createObjectURL(audio)} style={{ height: 36 }} /><button className="btn ghost sm" onClick={() => setAudio(null)}>Remove</button></div>}
               <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -419,51 +426,13 @@ function ProtocolRow({ p, current }: { p: Protocol; current?: boolean }) {
   return (<>
     <div className="row" style={{ padding: 14, borderRadius: 16, background: current ? 'var(--cream)' : undefined }}>
       <Icon name="doc" size={26} />
-      <div style={{ flex: 1, minWidth: 0 }}><b>{p.title}</b><div className="small">Uploaded {nice(p.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}{p.ends_on ? ` · ends ${nice(p.ends_on)}` : ''}</div>{p.notes && <div className="small muted">{p.notes}</div>}</div>
+      <div style={{ flex: 1, minWidth: 0 }}><b>{p.title}</b><div className="small">{p.blocks ? 'Started' : 'Uploaded'} {nice(p.created_at, { day: 'numeric', month: 'short', year: 'numeric' })}{p.ends_on ? ` · ends ${nice(p.ends_on)}` : ''}</div>{p.notes && <div className="small muted">{p.notes}</div>}</div>
       {current ? <span className="pill">Current</span> : <span className="pill brown">Past</span>}
-      <button className={`btn sm ${current ? '' : 'ghost'}`} onClick={() => setOpen(true)}>View</button>
+      {p.blocks ? <Link className={`btn sm ${current ? '' : 'ghost'}`} to={`/clients/${p.client_id}/protocols`}>Open</Link>
+        : <button className={`btn sm ${current ? '' : 'ghost'}`} onClick={() => setOpen(true)}>View</button>}
     </div>
     {open && <ProtocolViewer p={p} onClose={() => setOpen(false)} />}
   </>)
-}
-
-function Protocols({ c }: { c: Profile }) {
-  const [f, setF] = useState<{ title: string; notes: string; ends_on: string; file: File | null }>({ title: '', notes: '', ends_on: '', file: null })
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  const { data, reload } = useLoad(async () => {
-    const { data } = await supabase.from('protocols').select('*').eq('client_id', c.id).order('created_at', { ascending: false })
-    return (data ?? []) as Protocol[]
-  }, [c.id])
-  async function save(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr('')
-    try {
-      const file_path = f.file ? await upload('protocols', c.id, f.file) : null
-      const { error } = await supabase.from('protocols').insert({ client_id: c.id, title: f.title, notes: f.notes || null, ends_on: f.ends_on || null, file_path })
-      if (error) throw new Error(error.message)
-      callFn('notify', { protocol_client_id: c.id }).catch(() => {})
-      setF({ title: '', notes: '', ends_on: '', file: null }); (e.target as HTMLFormElement).reset(); reload()
-    } catch (e) { setErr((e as Error).message) }
-    setBusy(false)
-  }
-  return (
-    <div className="grid">
-      <form className="card stack" onSubmit={save}>
-        <h2>Upload a new protocol</h2>
-        <p className="small muted" style={{ margin: 0 }}>The newest one shows as current on her phone. Older ones stay in her history.</p>
-        <label className="field">Title<input required placeholder="e.g. Protocol 4: Cycle sync" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-        <label className="field">File (PDF or image)<input type="file" accept="application/pdf,image/*" onChange={(e) => setF({ ...f, file: e.target.files?.[0] ?? null })} /></label>
-        <label className="field">Ends on (shows in your “Ending soon” list)<input type="date" value={f.ends_on} onChange={(e) => setF({ ...f, ends_on: e.target.value })} /></label>
-        <label className="field">Note for her (optional)<textarea rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
-        {err && <div className="error">{err}</div>}
-        <button className="btn" disabled={busy}>{busy ? 'Uploading…' : 'Upload protocol'}</button>
-      </form>
-      <div className="card">
-        <h2 style={{ marginBottom: 8 }}>History</h2>
-        {!data ? <Loading /> : data.length === 0 ? <Empty>Nothing uploaded yet</Empty> : data.map((p, i) => <ProtocolRow key={p.id} p={p} current={i === 0} />)}
-      </div>
-    </div>
-  )
 }
 
 function Messages({ c }: { c: Profile }) {
