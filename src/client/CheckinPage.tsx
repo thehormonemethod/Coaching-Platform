@@ -42,7 +42,8 @@ export default function CheckinPage() {
   }, [params, data])
 
   if (!data) return <Loading />
-  const qs: Question[] = data.form?.questions ?? DEFAULT_QUESTIONS
+  // Cycle day comes from the cycle tracker now, so period date questions are skipped.
+  const qs: Question[] = (data.form?.questions ?? DEFAULT_QUESTIONS).filter((q) => q.id !== 'cycle' && !(q.type === 'date' && /period/i.test(q.label)))
   const set = (id: string, v: Answer) => setAnswers((a) => ({ ...a, [id]: v }))
 
   async function submit() {

@@ -17,6 +17,8 @@ import { Avatar, Empty, Icon, Loading, statusPill } from '../components/ui'
 import Chat from '../components/Chat'
 import HabitWeek from '../components/HabitWeek'
 import CheckinAnswers from '../components/CheckinAnswers'
+import { CycleOnDay, CycleSummary } from '../components/Cycle'
+import { cycleInfo, loadPeriods } from '../lib/cycle'
 import TaskList, { AddTask } from './TaskList'
 import ProtocolViewer from '../components/ProtocolViewer'
 import ProtocolBuilder from './ProtocolBuilder'
@@ -141,13 +143,14 @@ export function Overview({ c }: { c: Profile }) {
   const nav = useNavigate()
   const [habitCount, setHabitCount] = useState<[number, number]>([0, 0])
   const { data } = useLoad(async () => {
-    const [metrics, notes, last, proto] = await Promise.all([
+    const [metrics, notes, last, proto, periods] = await Promise.all([
       metricSummary(c.id),
       supabase.from('coach_notes').select('*').eq('client_id', c.id).order('pinned', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('checkins').select('*').eq('client_id', c.id).neq('kind', 'weighin').order('submitted_at', { ascending: false }).limit(12),
       supabase.from('protocols').select('*').eq('client_id', c.id).eq('status', 'live').order('created_at', { ascending: false }).limit(1),
+      loadPeriods(c.id),
     ])
-    return { metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
+    return { periods, metrics, notes: (notes.data ?? []) as Note[], last: (last.data?.[0] ?? null) as Checkin | null, recent: (last.data ?? []) as Checkin[], proto: (proto.data?.[0] ?? null) as Protocol | null }
   }, [c.id])
   const [noteDraft, setNoteDraft] = useState('')
   const [notes, setNotes] = useState<Note[]>([])
@@ -165,6 +168,7 @@ export function Overview({ c }: { c: Profile }) {
   const a = age(c.birth_date)
   const body = [c.sex, a ? `${a} yrs` : '', c.height_cm ? `${c.height_cm} cm` : ''].filter(Boolean).join(' · ') || 'Not set'
   const focus = currentFocus(data.recent)
+  const cyc = c.cycle_off ? null : cycleInfo(data.periods)
   return (
     <div className="grid">
       <div className="card" style={{ border: '1.5px solid var(--pink)' }}>
@@ -175,6 +179,13 @@ export function Overview({ c }: { c: Profile }) {
         {focus ? <FocusList items={focus.set.focus} statuses={focus.next?.focus_followup ?? {}} />
           : <Empty>No focus set yet. Add one when you review a check-in.</Empty>}
         <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => nav(`/clients/${c.id}/checkins`)}>{focus?.next ? 'Follow up in check-in' : 'Open check-ins'}</button>
+      </div>
+      <div className="card">
+        <div className="between" style={{ marginBottom: 10 }}><h2>Cycle</h2><span className="small muted">{c.cycle_off ? 'Turned off' : 'Logged by her'}</span></div>
+        {c.contraception && <div className="small" style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: '#F6EBDD' }}>On <b>{c.contraception}</b></div>}
+        {c.cycle_off ? <p className="small muted" style={{ margin: 0 }}>Cycle tracking is off for her. Turn it back on in Settings.</p>
+          : cyc ? <CycleSummary info={cyc} nextCheckin={cycleInfo(data.periods, nextDueIso(c, isoDay()))} />
+          : <p className="small muted" style={{ margin: 0 }}>Nothing logged yet. She logs the first day of each period in her app, under Your cycle on Home.</p>}
       </div>
       <div className="card stack">
         <div className="row">
@@ -301,6 +312,7 @@ export function Checkins({ c }: { c: Profile }) {
       {sel && (
         <div className="card stack" style={{ gridColumn: 'span 2' }}>
           <p className="kicker">Check-in · {nice(sel.submitted_at, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <CycleOnDay clientId={c.id} iso={sel.submitted_at} />
           <CheckinAnswers c={sel} />
           {(() => {
             // The weigh-in from the same week: up to 6 days before, or the day after
@@ -496,6 +508,7 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
       height_cm: f.height_cm || null, status: f.status, plan_name: f.plan_name || null, start_date: f.start_date || null,
       end_date: f.end_date || null, checkin_form_id: f.checkin_form_id || null, checkin_day: Number(f.checkin_day), checkin_every: f.checkin_every || 1, checkin_anchor: f.checkin_anchor || null,
       intake_form_ids: f.intake_form_ids ?? [],
+      cycle_off: !!f.cycle_off, contraception: f.contraception?.trim() || null,
       timezone: f.timezone, tags: f.tagText.split(',').map((t) => t.trim()).filter(Boolean),
     }).eq('id', c.id)
     setMsg(error ? error.message : 'Saved'); if (!error) onSaved()
@@ -548,6 +561,15 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
               })}</div>
             : <span className="small muted">None yet. In Forms, tick "Intake form" on a form to use it here.</span>}
         </div>
+        <h2 style={{ marginTop: 8 }}>Cycle</h2>
+        <label className="row" style={{ gap: 10, cursor: 'pointer' }}>
+          <input type="checkbox" checked={!f.cycle_off} onChange={(e) => set('cycle_off', !e.target.checked)} style={{ width: 20, height: 20 }} />
+          <span>Track her cycle <span className="small muted">(turn off if she has no cycle, is pregnant or in menopause)</span></span>
+        </label>
+        <label className="field">Contraception or HRT (a reminder for you)
+          <input list="contraception-options" value={f.contraception ?? ''} placeholder="None" onChange={(e) => set('contraception', e.target.value)} />
+          <datalist id="contraception-options">{['The pill', 'Hormonal IUD (e.g. Mirena)', 'Copper IUD', 'Implant', 'Injection', 'Vaginal ring', 'HRT'].map((o) => <option key={o} value={o} />)}</datalist>
+        </label>
         {field('Time zone', 'timezone')}
         <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
         {msg && <div style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</div>}
