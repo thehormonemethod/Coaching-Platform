@@ -495,6 +495,7 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
       full_name: f.full_name, phone: f.phone || null, sex: f.sex || null, birth_date: f.birth_date || null,
       height_cm: f.height_cm || null, status: f.status, plan_name: f.plan_name || null, start_date: f.start_date || null,
       end_date: f.end_date || null, checkin_form_id: f.checkin_form_id || null, checkin_day: Number(f.checkin_day), checkin_every: f.checkin_every || 1, checkin_anchor: f.checkin_anchor || null,
+      intake_form_ids: f.intake_form_ids ?? [],
       timezone: f.timezone, tags: f.tagText.split(',').map((t) => t.trim()).filter(Boolean),
     }).eq('id', c.id)
     setMsg(error ? error.message : 'Saved'); if (!error) onSaved()
@@ -537,8 +538,16 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
         </div>
         {field('Tags list (type your own, comma separated)', 'tagText')}
         <h2 style={{ marginTop: 8 }}>Check-ins</h2>
-        <label className="field">Form<select value={f.checkin_form_id ?? ''} onChange={(e) => set('checkin_form_id', e.target.value)}><option value="">Default form</option>{forms.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
+        <label className="field">Form<select value={f.checkin_form_id ?? ''} onChange={(e) => set('checkin_form_id', e.target.value)}><option value="">Default form</option>{forms.filter((x) => x.kind === 'checkin' || !x.kind).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
         <ScheduleFields value={f} onChange={(sch) => setF({ ...f, ...sch })} />
+        <div className="field">Intake forms she fills in when she starts
+          {forms.some((x) => x.kind === 'intake')
+            ? <div className="chips" style={{ marginTop: 6 }}>{forms.filter((x) => x.kind === 'intake').map((x) => {
+                const on = (f.intake_form_ids ?? []).includes(x.id)
+                return <button type="button" key={x.id} className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => set('intake_form_ids', on ? (f.intake_form_ids ?? []).filter((i) => i !== x.id) : [...(f.intake_form_ids ?? []), x.id])}>{x.title}</button>
+              })}</div>
+            : <span className="small muted">None yet. In Forms, tick "Intake form" on a form to use it here.</span>}
+        </div>
         {field('Time zone', 'timezone')}
         <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
         {msg && <div style={{ color: 'var(--plum)', fontWeight: 600 }}>{msg}</div>}

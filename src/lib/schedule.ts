@@ -26,6 +26,8 @@ const period = (s: Schedule) => 7 * (s.checkin_every || 1)
 /** First due date on or after `today` (yyyy-mm-dd) */
 export function nextDueIso(s: Schedule, today: string) {
   const t = dayNum(today), a = anchorNum(s), p = period(s)
+  // Before the first check-in, the next one is the first one (never a made-up date before it).
+  if (s.checkin_anchor && t < a) return isoOf(a)
   const k = Math.ceil((t - a) / p)
   return isoOf(a + k * p)
 }
