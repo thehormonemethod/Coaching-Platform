@@ -14,9 +14,10 @@ export function WorkoutLogView({ log, workout }: { log: WLog; workout?: PWorkout
         if (!rows.length) return null
         return (
           <div key={k}>
-            <div style={{ fontWeight: 600 }}>{names[Number(k)]?.name ?? `Exercise ${Number(k) + 1}`}</div>
+            <div style={{ fontWeight: 600 }}>{log.swaps?.[k] ? <>{log.swaps[k]} <span className="small muted" style={{ fontWeight: 400 }}>swapped from {names[Number(k)]?.name ?? 'the planned exercise'}</span></> : names[Number(k)]?.name ?? `Exercise ${Number(k) + 1}`}</div>
             <div className="small" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-              {rows.map((s, i) => <span key={i} className="pill" style={{ fontWeight: 500 }}>{s.weight ? `${s.weight} kg × ` : ''}{s.reps || '✓'}</span>)}
+              {names[Number(k)]?.kind === 'circuit' && names[Number(k)]?.group ? <span className="pill" style={{ fontWeight: 500 }}>{rows.length} round{rows.length === 1 ? '' : 's'}</span>
+                : rows.map((s, i) => <span key={i} className="pill" style={{ fontWeight: 500 }}>{s.weight ? `${s.weight} kg × ` : ''}{s.reps || '✓'}</span>)}
             </div>
           </div>
         )

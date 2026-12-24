@@ -8,6 +8,7 @@ import type { Profile } from '../lib/types'
 import { Empty, Icon, Loading, Modal } from '../components/ui'
 import { AssignModal, ProgramEditor } from './Workouts'
 import { WorkoutLogView } from '../components/WorkoutLogView'
+import ExerciseProgress from './ExerciseProgress'
 
 /** A client's workouts: calendar (drag and drop to move), their program, and what they logged. */
 export default function ClientWorkouts({ c }: { c: Profile }) {
@@ -113,6 +114,8 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
           </div>
         </div>
       </div>
+
+      <ExerciseProgress clientId={c.id} first={first} />
 
       {data.programs.length > 1 && (
         <div className="card">
