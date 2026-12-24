@@ -9,8 +9,8 @@ export default function CheckinsPage() {
   const { data } = useLoad(async () => {
     const [clients, pending, recent] = await Promise.all([
       getClients(true),
-      supabase.from('checkins').select('id, client_id, submitted_at').neq('kind', 'weighin').is('reviewed_at', null).order('submitted_at'),
-      supabase.from('checkins').select('id, client_id, submitted_at, reviewed_at').neq('kind', 'weighin').not('reviewed_at', 'is', null).order('reviewed_at', { ascending: false }).limit(30),
+      supabase.from('checkins').select('id, client_id, submitted_at').eq('kind', 'checkin').is('reviewed_at', null).order('submitted_at'),
+      supabase.from('checkins').select('id, client_id, submitted_at, reviewed_at').eq('kind', 'checkin').not('reviewed_at', 'is', null).order('reviewed_at', { ascending: false }).limit(30),
     ])
     return { clients, pending: (pending.data ?? []) as Checkin[], recent: (recent.data ?? []) as Checkin[] }
   })

@@ -12,6 +12,7 @@ import Inbox from './coach/Inbox'
 import Tasks from './coach/Tasks'
 import Forms from './coach/Forms'
 import Workouts from './coach/Workouts'
+import ExerciseLibrary from './coach/ExerciseLibrary'
 import Nutrition from './coach/Nutrition'
 import GroupPage from './coach/Groups'
 import ResourcesPage from './coach/ResourcesPage'
@@ -53,6 +54,7 @@ function Gate() {
         <Route path="tasks" element={<Tasks />} />
         <Route path="forms" element={<Forms />} />
         <Route path="workouts" element={<Workouts />} />
+        <Route path="workouts/library" element={<ExerciseLibrary />} />
         <Route path="nutrition" element={<Nutrition />} />
         <Route path="resources" element={<ResourcesPage />} />
         <Route path="groups/:id" element={<GroupPage />} />

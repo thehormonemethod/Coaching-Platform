@@ -28,8 +28,10 @@ export default async (req: Request) => {
   }
   // Client sent a check-in
   if (b.new_checkin_id && me.role === 'client' && me.coach_id) {
-    const { data: c } = await admin.from('checkins').select('id, client_id').eq('id', b.new_checkin_id).single()
-    if (c?.client_id === me.id) await pushTo(me.coach_id, { title: 'New check-in', body: `${first(me.full_name)} just checked in`, url: `/clients/${me.id}/checkins?c=${c.id}` })
+    const { data: c } = await admin.from('checkins').select('id, client_id, kind, form_snapshot').eq('id', b.new_checkin_id).single()
+    if (c?.client_id === me.id) await pushTo(me.coach_id, c.kind === 'intake'
+      ? { title: 'Onboarding form done', body: `${first(me.full_name)} finished an onboarding form`, url: `/clients/${me.id}` }
+      : { title: 'New check-in', body: `${first(me.full_name)} just checked in`, url: `/clients/${me.id}/checkins?c=${c.id}` })
   }
   if (b.new_weighin_id && me.role === 'client' && me.coach_id) {
     const { data: c } = await admin.from('checkins').select('id, client_id').eq('id', b.new_weighin_id).single()

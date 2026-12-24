@@ -19,7 +19,7 @@ export async function getClients(includeArchived = false) {
 }
 
 export async function lastCheckins() {
-  const { data } = await supabase.from('checkins').select('id, client_id, submitted_at, reviewed_at').neq('kind', 'weighin').order('submitted_at', { ascending: false }).limit(1000)
+  const { data } = await supabase.from('checkins').select('id, client_id, submitted_at, reviewed_at').eq('kind', 'checkin').order('submitted_at', { ascending: false }).limit(1000)
   const map: Record<string, Pick<Checkin, 'id' | 'submitted_at' | 'reviewed_at'>> = {}
   for (const c of (data ?? []) as Checkin[]) if (!map[c.client_id]) map[c.client_id] = c
   return map

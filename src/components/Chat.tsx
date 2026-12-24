@@ -1,3 +1,4 @@
+import VoicePlayer from './VoicePlayer'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { callFn, supabase, upload, signedUrl } from '../lib/supabase'
 import type { Message } from '../lib/types'
@@ -145,7 +146,7 @@ function Attachment({ path, kind }: { path: string; kind: Message['kind'] }) {
   const [url, setUrl] = useState('')
   useEffect(() => { signedUrl('attachments', path).then(setUrl) }, [path])
   if (!url) return null
-  if (kind === 'voice') return <audio controls src={url} style={{ display: 'block', maxWidth: 260, height: 40 }} />
+  if (kind === 'voice') return <VoicePlayer src={url} style={{ maxWidth: 220 }} />
   const isImg = /\.(png|jpe?g|gif|webp|heic)$/i.test(path)
   return isImg
     ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Attachment" style={{ display: 'block', maxWidth: '100%', borderRadius: 14, marginTop: 6 }} /></a>
