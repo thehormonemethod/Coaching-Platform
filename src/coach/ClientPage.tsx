@@ -27,7 +27,7 @@ import ProtocolBuilder from './ProtocolBuilder'
 import { focusOf, type PBlock } from '../lib/protocol'
 import { currentFocus, FocusList, previousFocus, STATUS, type FollowStatus } from '../components/Focus'
 
-const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['workouts', 'Workouts'], ['nutrition', 'Nutrition'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['tasks', 'Tasks'], ['settings', 'Settings']]
+const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['workouts', 'Workouts'], ['nutrition', 'Nutrition'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['messages', 'Messages'], ['progress', 'Progress'], ['settings', 'Settings']]
 
 export default function ClientPage() {
   const { id, tab = '' } = useParams()
