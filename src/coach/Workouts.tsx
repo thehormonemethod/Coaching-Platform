@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { callFn, supabase } from '../lib/supabase'
 import { getClients, useLoad } from '../lib/data'
 import { isoDay } from '../lib/dates'
 import { assignProgram, blocksOf, defaultDays, extrasOf, loadProgram, newGroupId, secOf, SECTIONS, targetText, WEEKDAYS, type Block, type Exercise, type GroupKind, type Program, type PWorkout, type Section, type WeekStep } from '../lib/workouts'
@@ -138,7 +138,7 @@ export function AssignModal({ program, clientId, onClose, onDone }: { program: P
 
   async function go(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr('')
-    try { await assignProgram(program.id, who, start, days!); setDone(true); onDone?.() } catch (x) { setErr((x as Error).message) }
+    try { const copy = await assignProgram(program.id, who, start, days!); callFn('notify', { program_id: copy.id }).catch(() => {}); setDone(true); onDone?.() } catch (x) { setErr((x as Error).message) }
     setBusy(false)
   }
   const name = data?.clients.find((c) => c.id === who)?.full_name.split(' ')[0]
