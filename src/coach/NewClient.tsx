@@ -13,7 +13,7 @@ export default function NewClient({ onClose, onDone }: { onClose: () => void; on
   const [packages, setPackages] = useState<Package[] | null>(null)
   const [forms, setForms] = useState<CheckinForm[]>([])
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([])
-  const [f, setF] = useState({ first: '', last: '', email: '', pkgId: '', skip: false })
+  const [f, setF] = useState({ first: '', last: '', email: '', pkgId: '', skip: false, quiet: false })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -53,8 +53,8 @@ export default function NewClient({ onClose, onDone }: { onClose: () => void; on
   async function confirm() {
     setBusy(true); setErr('')
     try {
-      await callFn('send-invite', { full_name: name, email: f.email.trim(), package_id: f.pkgId, skip_payment: f.skip })
-      onDone(f.skip ? `${name} is set up and their login is on its way 🤎` : `Invite sent to ${name} 🤎`)
+      await callFn('send-invite', { full_name: name, email: f.email.trim(), package_id: f.pkgId, skip_payment: f.skip, quiet: f.skip && f.quiet })
+      onDone(f.skip ? (f.quiet ? `${name} is set up. Nothing has been sent yet. Send her welcome email from her Settings when you're ready 🤎` : `${name} is set up and their login is on its way 🤎`) : `Invite sent to ${name} 🤎`)
     } catch (e) { setErr((e as Error).message); setBusy(false) }
   }
 
@@ -111,8 +111,14 @@ export default function NewClient({ onClose, onDone }: { onClose: () => void; on
 
           {step === 2 && pkg && <>
             <div><h2>Welcome email</h2><p className="small muted" style={{ margin: '4px 0 0' }}>{f.skip ? 'Sent as soon as you confirm, with a button to open the app and set a password.' : 'Sent when you confirm. Edit the wording in the package.'}</p></div>
+            {f.skip && (
+              <label className="row" style={{ gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+                <input type="checkbox" checked={f.quiet} onChange={(e) => setF({ ...f, quiet: e.target.checked })} style={{ marginTop: 4 }} />
+                <span><b>Don't send it yet</b><span className="small muted" style={{ display: 'block' }}>Set her up quietly so you can move her history across first. Send it later from her Settings.</span></span>
+              </label>
+            )}
             {f.skip ? (
-              <div className="soft stack" style={{ gap: 8 }}>
+              <div className="soft stack" style={{ gap: 8, opacity: f.quiet ? 0.5 : 1 }}>
                 <span className="small muted">Subject: Your coaching app is ready 🤎</span>
                 <b>You're in, {first}! 🤎</b>
                 <div>Your coaching app is all set up.</div>
@@ -140,7 +146,7 @@ export default function NewClient({ onClose, onDone }: { onClose: () => void; on
               {row('leaf', 'Package', pkg.name, [pkg.price_label, pkg.tags.length ? `Tags: ${pkg.tags.join(', ')}` : null].filter(Boolean).join(' · ') || null, 1)}
               {row('check', 'Forms and check-ins', `${checkinForm ?? 'Check-in'}, ${(EVERY[pkg.checkin_every] ?? 'every 2 weeks').toLowerCase()}`, intake.length ? `Starts with ${intake.join(', ')}` : `First check-in about ${pkg.first_checkin_days} days in`, 1)}
               {pkgGroups.length > 0 && row('users', 'Groups', pkgGroups.join(', '), null, 1)}
-              {row('send', f.skip ? 'Welcome email and login to' : 'Welcome email and payment link to', f.email.trim(), f.skip ? 'Skipping payment' : pkg.agreement ? 'They sign your agreement, then pay' : 'They pay, then get their login', 2)}
+              {row('send', f.skip ? (f.quiet ? 'Welcome email (not sent yet) for' : 'Welcome email and login to') : 'Welcome email and payment link to', f.email.trim(), f.skip ? (f.quiet ? 'Skipping payment · send it from her Settings later' : 'Skipping payment') : pkg.agreement ? 'They sign your agreement, then pay' : 'They pay, then get their login', 2)}
             </div>
           </>}
           {err && <div className="error">{err}</div>}
@@ -150,7 +156,7 @@ export default function NewClient({ onClose, onDone }: { onClose: () => void; on
           {step > 0 && <button className="btn ghost" onClick={() => setStep(step - 1)}><Icon name="back" size={16} />Back</button>}
           {step < 3
             ? <button className="btn" onClick={next}>Next</button>
-            : <button className="btn" disabled={busy} onClick={confirm}>{busy ? 'Sending…' : f.skip ? 'Add client' : 'Send invite'}</button>}
+            : <button className="btn" disabled={busy} onClick={confirm}>{busy ? 'Saving…' : f.skip ? (f.quiet ? 'Add quietly' : 'Add client') : 'Send invite'}</button>}
         </div>
       </aside>
     </div>

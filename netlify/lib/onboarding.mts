@@ -121,7 +121,7 @@ export const stripeSigned = (raw: string, header: string | null) => stripeSignat
 
 // ---------------------------------------------------------------- set up a paid client
 /** Creates the client's account and applies everything in their package. Safe to call twice. */
-export async function setUpClient(inviteId: string, stripeIds: { customer?: string; subscription?: string }, site: string) {
+export async function setUpClient(inviteId: string, stripeIds: { customer?: string; subscription?: string }, site: string, opts: { quiet?: boolean } = {}) {
   const { data: inv } = await admin.from('invites').select('*').eq('id', inviteId).single()
   if (!inv) throw new Error('Invite not found')
   if (inv.status === 'set_up') return inv
@@ -172,7 +172,11 @@ export async function setUpClient(inviteId: string, stripeIds: { customer?: stri
   const loginToken = token()
   await admin.from('invites').update({ status: 'set_up', client_id: clientId, login_token: loginToken, error: null }).eq('id', inv.id)
   const first = String(inv.full_name).split(' ')[0] || 'lovely'
-  await sendEmail(email, 'Your coaching app is ready 🤎', welcomeEmail(first, `${site}/.netlify/functions/login?t=${loginToken}`, !!stripeIds.customer))
+  // Quiet: the coach is moving their history across first and sends the welcome email later.
+  if (!opts.quiet) {
+    await sendEmail(email, 'Your coaching app is ready 🤎', welcomeEmail(first, `${site}/.netlify/functions/login?t=${loginToken}`, !!stripeIds.customer))
+    await admin.from('invites').update({ welcome_sent_at: new Date().toISOString() }).eq('id', inv.id)
+  }
   await pushTo(coachId, { title: 'New client 🎉', body: `${inv.full_name} ${stripeIds.customer ? 'paid and ' : ''}is all set up`, url: `/clients/${clientId}` }).catch(() => 0)
   return { ...inv, status: 'set_up', client_id: clientId }
 }
