@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import { isoDay, nice } from '../lib/dates'
 import { addDaysIso } from '../lib/schedule'
-import { blocksOf, clock, extrasOf, mondayOf, planFor, restSeconds, SECTIONS, targetText, WEEKDAYS, weekOf, youtubeId, type Block, type Program, type PWorkout, type SetLog, type WDay, type WLog } from '../lib/workouts'
+import { blocksOf, extrasOf, mondayOf, planFor, SECTIONS, targetText, WEEKDAYS, weekOf, youtubeId, type Block, type Program, type PWorkout, type SetLog, type WDay, type WLog } from '../lib/workouts'
 import { Empty, Icon, Loading } from '../components/ui'
 
 async function loadTraining(clientId: string, today: string) {
@@ -109,7 +109,7 @@ export default function Train() {
   )
 }
 
-/** Doing a workout: sections, supersets and circuits, timers, swaps, and last time's numbers. Or just tick it done. */
+/** Doing a workout: sections, supersets and circuits, swaps, and last time's numbers. Or just tick it done. */
 export function DoWorkout() {
   const { profile } = useAuth()
   const { workoutId } = useParams()
@@ -138,18 +138,6 @@ export function DoWorkout() {
   const [done, setDone] = useState(false)
   const [err, setErr] = useState('')
   const [video, setVideo] = useState('')
-  const [rest, setRest] = useState<{ end: number; total: number; next: string } | null>(null)
-  const [timer, setTimer] = useState<{ i: number; end: number; total: number } | null>(null)
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    if (!rest && !timer) return
-    const t = setInterval(() => {
-      const n = Date.now(); setNow(n)
-      if (rest && n >= rest.end) { navigator.vibrate?.(300); setRest(null) }
-      if (timer && n >= timer.end) { navigator.vibrate?.([200, 100, 200]); setTimer(null) }
-    }, 250)
-    return () => clearInterval(t)
-  }, [rest, timer])
 
   if (!data) return <Loading />
   const { w, prev, existing, prog } = data
@@ -169,7 +157,6 @@ export function DoWorkout() {
     return null
   }
   const upSet = (i: number, j: number, s: Partial<SetLog>) => setSets({ ...sets, [i]: sets[i].map((x, k) => (k === j ? { ...x, ...s } : x)) })
-  const startRest = (sec: number, next: string) => { if (sec > 0) { setRest({ end: Date.now() + sec * 1000, total: sec, next }); setNow(Date.now()) } }
 
   async function finish(quick: boolean) {
     setBusy(true); setErr('')
@@ -200,8 +187,6 @@ export function DoWorkout() {
     const yt = swapped ? '' : youtubeId(e.video)
     const extras = extrasOf(e, step)
     const before = prev?.sets?.[it.i]?.filter((s) => s.weight || s.reps)
-    const tOn = timer?.i === it.i
-    const secs = e.timed ? parseInt(planFor(e, step).reps) || 30 : 0
     return (
       <>
         <div className="row" style={{ alignItems: 'baseline', justifyContent: 'space-between' }}>
@@ -214,7 +199,6 @@ export function DoWorkout() {
           {swapped ? <a className="btn quiet sm" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(nm + ' how to')}`} target="_blank" rel="noreferrer"><Icon name="play" size={16} />Watch</a>
             : e.video && (yt ? <button className="btn quiet sm" onClick={() => setVideo(video === `${it.i}` ? '' : `${it.i}`)}><Icon name="play" size={16} />Watch</button> : <a className="btn quiet sm" href={e.video} target="_blank" rel="noreferrer"><Icon name="play" size={16} />Watch</a>)}
           {(e.swaps?.length ?? 0) > 0 && <button className="btn ghost sm" aria-expanded={swapOpen === it.i} onClick={() => setSwapOpen(swapOpen === it.i ? null : it.i)}>Swap</button>}
-          {e.timed && <button className="btn sm" style={tOn ? { background: 'var(--plum)' } : { background: 'var(--petal)', color: 'var(--plum)' }} onClick={() => setTimer(tOn ? null : { i: it.i, end: Date.now() + secs * 1000, total: secs })}>⏱ {tOn ? `${clock(Math.ceil((timer!.end - now) / 1000))} · stop` : `Start ${secs} sec`}</button>}
         </div>
         {swapOpen === it.i && (
           <div className="soft stack" style={{ gap: 8 }}>
@@ -232,8 +216,8 @@ export function DoWorkout() {
     )
   }
 
-  const setRows = (it: Block['items'][number], b: Block) => {
-    const e = it.e; const last = b.items[b.items.length - 1].i === it.i
+  const setRows = (it: Block['items'][number], _b: Block) => {
+    const e = it.e
     return (
       <>
         {sets[it.i].map((s, j) => (
@@ -244,9 +228,6 @@ export function DoWorkout() {
             <button className={`dot ${s.done ? 'on' : ''}`} aria-label={`Set ${j + 1} done`} aria-pressed={!!s.done} style={{ width: 40, height: 40, color: '#fff', cursor: 'pointer', flex: 'none' }}
               onClick={() => {
                 upSet(it.i, j, { done: !s.done })
-                if (s.done) return
-                if (!b.group) startRest(restSeconds(e.rest), j + 1 < sets[it.i].length ? `Next: set ${j + 2} of ${swaps[it.i] || e.name}` : 'Next exercise when you are ready')
-                else if (last) startRest(restSeconds(b.rest), j + 1 < sets[it.i].length ? `Next: ${b.letter}1, round ${j + 2}` : 'Superset done. On to the next one.')
               }}>{s.done ? '✓' : ''}</button>
           </div>
         ))}
@@ -281,7 +262,7 @@ export function DoWorkout() {
                   {circ && (
                     <div className="row" style={{ gap: 8 }}>
                       <button className="btn block" style={all ? undefined : { background: 'var(--petal)', color: 'var(--plum)' }} disabled={all}
-                        onClick={() => { setRounds({ ...rounds, [b.group!]: r + 1 }); if (r + 1 < b.rounds) startRest(restSeconds(b.rest), `Round ${r + 2} next`) }}>{all ? 'Circuit done ✓' : `Round ${r + 1} done`}</button>
+                        onClick={() => setRounds({ ...rounds, [b.group!]: r + 1 })}>{all ? 'Circuit done ✓' : `Round ${r + 1} done`}</button>
                       {r > 0 && <button className="btn ghost sm" onClick={() => setRounds({ ...rounds, [b.group!]: r - 1 })}>Undo</button>}
                     </div>
                   )}
@@ -294,14 +275,6 @@ export function DoWorkout() {
       <label className="field">Notes for Sammie (optional)<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="How did it feel?" /></label>
       {err && <div className="error">{err}</div>}
       <button className="btn block" disabled={busy} onClick={() => finish(false)}>{busy ? 'Saving…' : 'Finish workout'}</button>
-      {rest && (
-        <div role="timer" aria-live="polite" style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(84px + env(safe-area-inset-bottom))', maxWidth: 536, margin: '0 auto', background: 'var(--plum)', color: 'var(--cream)', borderRadius: 18, padding: '12px 16px', zIndex: 15, boxShadow: '0 8px 24px rgba(26,34,50,.25)' }}>
-          <div className="between"><b style={{ fontSize: 17 }}>Rest {clock(Math.ceil((rest.end - now) / 1000))}</b>
-            <span className="row" style={{ gap: 14 }}><button onClick={() => setRest({ ...rest, end: rest.end + 30000, total: rest.total + 30 })} style={{ all: 'unset', cursor: 'pointer', fontWeight: 600 }}>+30s</button><button onClick={() => setRest(null)} style={{ all: 'unset', cursor: 'pointer', fontWeight: 600 }}>Skip</button></span></div>
-          <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.25)', marginTop: 8, overflow: 'hidden' }}><div style={{ width: `${Math.max(0, Math.min(100, ((rest.end - now) / (rest.total * 1000)) * 100))}%`, height: '100%', background: 'var(--cream)', borderRadius: 99 }} /></div>
-          <div className="small" style={{ marginTop: 6, opacity: .9 }}>{rest.next}</div>
-        </div>
-      )}
     </>
   )
 }

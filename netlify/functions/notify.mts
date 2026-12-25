@@ -42,5 +42,11 @@ export default async (req: Request) => {
     const { data: p } = await admin.from('profiles').select('coach_id').eq('id', b.protocol_client_id).single()
     if (p?.coach_id === me.id) await pushTo(b.protocol_client_id, { title: 'New protocol from Sammie', body: 'Your updated plan is ready', url: '/protocols' })
   }
+  // Coach gave her a new training program
+  if (b.program_id && me.role === 'coach') {
+    const { data: pr } = await admin.from('programs').select('id, client_id, title, start_date').eq('id', b.program_id).single()
+    const { data: p } = pr?.client_id ? await admin.from('profiles').select('coach_id').eq('id', pr.client_id).single() : { data: null }
+    if (pr && p?.coach_id === me.id) await pushTo(pr.client_id, { title: 'New training program 💪', body: `${pr.title} is ready in Train`, url: '/train' })
+  }
   return json({ ok: true })
 }
