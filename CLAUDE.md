@@ -1,7 +1,7 @@
 # Coaching platform: notes for Claude
 
 Owner: Sammie (non-technical coach). Live site: https://thehormonemethodcoachingplatform.netlify.app
-Supabase project ref: zwfhrojonpvmyqdnwhwi. Netlify deploys every push to `main`.
+Supabase project ref: zwfhrojonpvmyqdnwhwi. Netlify deploys every push to `main` (Personal plan, 1,000 credits a month; each production deploy costs 15). If the monthly credits run out, production deploys show "Skipped" and the live site stays on the last version.
 
 ## How changes ship (Sammie's rule)
 1. Design ideas go into the clickable preview artifact first ("Coaching platform preview", https://claude.ai/artifact/DYvV8x4GCsi8zZDBvf4wyL).
