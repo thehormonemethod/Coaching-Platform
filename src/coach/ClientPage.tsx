@@ -496,6 +496,15 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
   const [msg, setMsg] = useState('')
   const [pw, setPw] = useState('')
   const [confirmName, setConfirmName] = useState('')
+  const [welcome, setWelcome] = useState<{ sent: string | null } | null>(null)
+  useEffect(() => {
+    supabase.from('invites').select('welcome_sent_at').eq('client_id', c.id).eq('status', 'set_up').order('created_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data, error }) => { if (!error && data) setWelcome({ sent: data.welcome_sent_at ?? null }) })
+  }, [c.id])
+  async function sendWelcome() {
+    setMsg('')
+    try { const r = await callFn<{ sent_at: string }>('send-invite', { welcome_client_id: c.id }); setWelcome({ sent: r.sent_at }); setMsg(`Welcome email sent to ${c.email} 🤎`) } catch (e) { setMsg((e as Error).message) }
+  }
   const navigate = useNavigate()
   const first = c.full_name.split(' ')[0]
   useEffect(() => { supabase.from('checkin_forms').select('*').order('created_at').then(({ data }) => setForms((data ?? []) as CheckinForm[])) }, [])
@@ -581,6 +590,12 @@ function Settings({ c, onSaved }: { c: Profile; onSaved: () => void }) {
       <div className="card stack">
         <h2>Login</h2>
         <div className="small">Email: <b>{c.email}</b></div>
+        {welcome && (
+          <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <span className="small">{welcome.sent ? `Welcome email sent ${new Date(welcome.sent).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}` : <b>Welcome email not sent yet</b>}</span>
+            <button className="btn ghost sm" onClick={sendWelcome}>{welcome.sent ? 'Send it again' : 'Send welcome email'}</button>
+          </div>
+        )}
         <label className="field">Set a new password for her<input value={pw} minLength={8} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" /></label>
         <button className="btn ghost" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 8} onClick={resetPw}>Change password</button>
         <h2 style={{ marginTop: 16 }}>Pause, archive or delete</h2>

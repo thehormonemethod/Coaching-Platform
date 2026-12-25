@@ -935,3 +935,8 @@ drop policy if exists "coach manages own" on public.exercise_library;
 create policy "coach manages own" on public.exercise_library for all using (coach_id = auth.uid()) with check (coach_id = auth.uid() and public.is_coach());
 grant select, insert, update, delete on public.exercise_library to authenticated;
 grant all on public.exercise_library to service_role;
+
+-- ---------------------------------------------------------------- quiet setup (014)
+alter table public.invites add column if not exists welcome_sent_at timestamptz;
+-- Everyone already set up has had their welcome email.
+update public.invites set welcome_sent_at = coalesce(paid_at, created_at) where status = 'set_up' and welcome_sent_at is null;
