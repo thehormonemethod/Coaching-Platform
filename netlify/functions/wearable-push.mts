@@ -1,0 +1,50 @@
+import { admin, json } from '../lib/shared.mts'
+
+// The Apple Health Shortcut posts here each morning with her personal code.
+// It sends steps (yesterday), sleep (last night), HRV and resting heart rate.
+
+const n = (v: unknown) => {
+  if (v == null || v === '') return null
+  const x = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, '').replace(/[^0-9.\-]/g, ' ').trim().split(/\s+/)[0])
+  return isFinite(x) ? x : null
+}
+
+function dayIn(tz: string, offsetDays = 0) {
+  const d = new Date(Date.now() - offsetDays * 86400000)
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+}
+
+export default async (req: Request) => {
+  if (req.method !== 'POST') return json({ error: 'Send a POST' }, 405)
+  const raw = await req.text()
+  let b: Record<string, unknown> = {}
+  try { b = JSON.parse(raw) } catch { b = Object.fromEntries(new URLSearchParams(raw)) }
+  const code = String(b.code ?? '').trim().toUpperCase()
+  if (!code) return json({ error: 'Missing your code' }, 400)
+  const { data: link } = await admin.from('wearable_links').select('client_id').eq('provider', 'apple').eq('push_code', code).maybeSingle()
+  if (!link) return json({ error: 'That code is not recognised. Copy it again from the app.' }, 404)
+  const { data: p } = await admin.from('profiles').select('timezone').eq('id', link.client_id).single()
+  const tz = p?.timezone || 'Australia/Sydney'
+
+  // Sleep can come in hours or minutes.
+  let sleep = n(b.sleep_minutes)
+  if (sleep == null && n(b.sleep_hours) != null) sleep = Math.round(n(b.sleep_hours)! * 60)
+  if (sleep == null && n(b.sleep) != null) { const s = n(b.sleep)!; sleep = Math.round(s <= 24 ? s * 60 : s) }
+  const today = { client_id: link.client_id, day: dayIn(tz), source: 'apple', updated_at: new Date().toISOString() } as Record<string, unknown>
+  if (sleep != null) today.sleep_minutes = sleep
+  if (n(b.hrv) != null) today.hrv = Math.round(n(b.hrv)! * 10) / 10
+  if (n(b.resting_hr) != null) today.resting_hr = Math.round(n(b.resting_hr)!)
+  const yesterday = { client_id: link.client_id, day: dayIn(tz, 1), source: 'apple', updated_at: new Date().toISOString() } as Record<string, unknown>
+  if (n(b.steps) != null) yesterday.steps = Math.round(n(b.steps)!)
+  if (n(b.active_minutes) != null) yesterday.active_minutes = Math.round(n(b.active_minutes)!)
+
+  for (const row of [today, yesterday]) {
+    if (Object.keys(row).length <= 4) continue
+    const { error } = await admin.from('wearable_days').upsert(row, { onConflict: 'client_id,day,source' })
+    if (error) return json({ error: error.message }, 500)
+  }
+  const now = new Date().toISOString()
+  await admin.from('wearable_links').update({ last_sync_at: now, last_error: null }).eq('client_id', link.client_id).eq('provider', 'apple')
+  await admin.from('wearable_links').update({ connected_at: now }).eq('client_id', link.client_id).eq('provider', 'apple').is('connected_at', null)
+  return json({ ok: true, message: 'Sent to Sammie 🤎' })
+}

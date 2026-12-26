@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { callFn } from '../lib/supabase'
+import { useLoad } from '../lib/data'
+import { ago, nice } from '../lib/dates'
+import { hm, loadWearables, SOURCE_NAME, summary } from '../lib/wearables'
+import { Loading } from './ui'
+
+function Tile({ k, v, unit, sub, warn }: { k: string; v: string; unit?: string; sub?: string; warn?: boolean }) {
+  return (
+    <div className="soft" style={{ padding: '12px 14px' }}>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)' }}>{k}</div>
+      <div style={{ fontFamily: 'var(--serif)', fontSize: 26, color: 'var(--plum)', marginTop: 2 }}>{v}{unit && <span style={{ fontFamily: 'var(--sans)', fontSize: 13, color: 'var(--muted)', marginLeft: 4 }}>{unit}</span>}</div>
+      {sub && <div className="small" style={{ fontSize: 12, color: warn ? '#8A5A2B' : 'var(--muted)' }}>{sub}</div>}
+    </div>
+  )
+}
+
+const r0 = (n: number) => Math.round(n).toLocaleString('en-AU')
+
+/** Your view of her ring or band: HRV, sleep, readiness, resting heart rate and steps. */
+export default function WearableSummary({ clientId, name }: { clientId: string; name: string }) {
+  const { data, reload } = useLoad(() => loadWearables(clientId), [clientId])
+  const [busy, setBusy] = useState(false)
+  if (!data) return <div className="card"><Loading /></div>
+  const s = summary(data.links, data.days)
+  if (!s) return (
+    <div className="card stack" style={{ gap: 6 }}>
+      <h2>Wearable</h2>
+      <p className="small muted" style={{ margin: 0 }}>Not connected. {name} can connect Oura, WHOOP or Apple Health from her Home screen, and her sleep, HRV and steps will show here.</p>
+    </div>
+  )
+  async function sync() { setBusy(true); await callFn('wearables', { action: 'sync', client_id: clientId }).catch(() => null); setBusy(false); reload() }
+  const hrvLow = s.hrv && s.hrvAvg && s.hrv.v < s.hrvAvg * 0.9
+  const rhrHigh = s.rhr && s.rhrAvg && s.rhr.v > s.rhrAvg + 2
+  const recovery = s.source === 'whoop' ? 'Recovery' : 'Readiness'
+  const line = s.rows.filter((r) => r.hrv != null).slice(-14)
+  const W = 280, H = 70
+  const vals = line.map((r) => r.hrv as number)
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1
+  const pt = (i: number) => [line.length === 1 ? W / 2 : 8 + (i / (line.length - 1)) * (W - 16), 8 + (1 - (vals[i] - lo) / span) * (H - 30)]
+  return (
+    <div className="card stack" style={{ gap: 12 }}>
+      <div className="between" style={{ flexWrap: 'wrap', gap: 6 }}>
+        <h2>Wearable</h2>
+        <span className="small muted">{SOURCE_NAME[s.source] ?? s.source}{s.link?.last_sync_at ? ` · synced ${ago(s.link.last_sync_at).toLowerCase()}` : ''}{s.source !== 'apple' && <> · <button className="linkbtn small" style={{ padding: 0 }} onClick={sync} disabled={busy}>{busy ? 'Syncing…' : 'Sync now'}</button></>}</span>
+      </div>
+      {s.link?.last_error && <div className="small" style={{ color: '#8A5A2B' }}>Last sync didn't work: {s.link.last_error}</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <Tile k="HRV" v={s.hrv ? String(Math.round(s.hrv.v)) : '–'} unit="ms" sub={s.hrvAvg ? `${hrvLow ? 'Below' : 'Around'} her 7-day average of ${Math.round(s.hrvAvg)}` : s.hrv ? nice(s.hrv.day + 'T12:00:00') : undefined} warn={!!hrvLow} />
+        <Tile k="Sleep" v={s.sleep ? hm(s.sleep.v) : '–'} sub={[s.sleepScore && `Score ${s.sleepScore.v}`, s.deep && `${hm(s.deep.v)} deep`].filter(Boolean).join(' · ') || undefined} />
+        {s.source !== 'apple' && <Tile k={recovery} v={s.readiness ? String(s.readiness.v) + (s.source === 'whoop' ? '%' : '') : '–'} sub={s.readinessAvg ? `7-day average ${Math.round(s.readinessAvg)}` : undefined} />}
+        <Tile k="Resting HR" v={s.rhr ? String(Math.round(s.rhr.v)) : '–'} unit="bpm" sub={s.rhrAvg ? `${rhrHigh ? 'Up on' : 'Around'} her usual ${Math.round(s.rhrAvg)}` : undefined} warn={!!rhrHigh} />
+        {s.source !== 'whoop' && <Tile k="Steps" v={s.steps ? r0(s.steps.v) : '–'} sub={s.steps ? `${nice(s.steps.day + 'T12:00:00', { weekday: 'short' })}${s.stepsAvg ? ` · 7-day average ${r0(s.stepsAvg)}` : ''}` : undefined} />}
+        {s.active && <Tile k="Active minutes" v={String(s.active.v)} sub={nice(s.active.day + 'T12:00:00', { weekday: 'short' })} />}
+      </div>
+      {line.length > 1 && <div>
+        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 4 }}>HRV, last {line.length} days</div>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="HRV trend">
+          <polyline points={line.map((_, i) => pt(i).join(',')).join(' ')} fill="none" stroke="var(--berry)" strokeWidth="2" strokeLinejoin="round" />
+          {line.map((r, i) => <circle key={r.day} cx={pt(i)[0]} cy={pt(i)[1]} r="3.5" fill="var(--berry)" stroke="#fff" strokeWidth="1.5"><title>{nice(r.day + 'T12:00:00')}: {Math.round(vals[i])} ms</title></circle>)}
+          <text x="8" y={H - 4} fontSize="10" fill="var(--muted)">{nice(line[0].day + 'T12:00:00')}</text>
+          <text x={W - 8} y={H - 4} fontSize="10" fill="var(--muted)" textAnchor="end">{nice(line[line.length - 1].day + 'T12:00:00')}</text>
+        </svg>
+      </div>}
+    </div>
+  )
+}

@@ -10,6 +10,7 @@ import { isoDay, nice } from '../lib/dates'
 import { blockInfo, dayOf, focusOf, todayItems, type PBlock } from '../lib/protocol'
 import { Empty, Icon, Loading } from '../components/ui'
 import { LearnRows } from '../components/Resources'
+import LabsView from './LabsView'
 
 export default function ProtocolsPage() {
   const { profile } = useAuth()
@@ -25,9 +26,9 @@ export default function ProtocolsPage() {
   const phaseNo = (p: Protocol) => data.length - data.indexOf(p)
   return (
     <>
-      <div><p className="kicker">Your library</p><h1 style={{ fontSize: 30, marginTop: 6 }}>{tab}</h1></div>
-      <div className="chips" role="tablist">{['Protocols', 'Learn'].map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`chip ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>{t}</button>)}</div>
-      {tab === 'Learn' ? <LearnRows /> : <>
+      <div><p className="kicker">Your library</p><h1 style={{ fontSize: 30, marginTop: 6 }}>{tab === 'Labs' ? 'Your lab results' : tab}</h1></div>
+      <div className="chips" role="tablist">{['Protocols', 'Labs', 'Learn'].map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`chip ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>{t}</button>)}</div>
+      {tab === 'Labs' ? <LabsView clientId={profile!.id} /> : tab === 'Learn' ? <LearnRows /> : <>
         {!cur ? <div className="card"><Empty>Your first protocol will show up here.</Empty></div>
           : cur.blocks ? <BuiltProtocol p={cur} phase={phaseNo(cur)} clientId={profile!.id} />
           : (

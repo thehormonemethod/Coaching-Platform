@@ -21,7 +21,7 @@ export default function ChatPage() {
           {groups.map((x) => <button key={x.id} role="tab" aria-selected={sel === x.id} className={`chip ${sel === x.id ? 'on' : ''}`} style={{ flex: 'none' }} onClick={() => setSel(x.id)}>{x.name}</button>)}
         </div>
       )}
-      <h1 style={{ fontSize: 30 }}>{g ? g.name : 'Sammie'}</h1>
+      {!g && <h1 style={{ fontSize: 30 }}>Sammie</h1>}
       {g ? <GroupView key={g.id} g={g} meId={profile!.id} isCoach={false} compact /> : <Chat clientId={profile!.id} meId={profile!.id} placeholder="Message Sammie" />}
     </>
   )

@@ -1,6 +1,6 @@
 # Coaching platform: notes for Claude
 
-Owner: Sammie (non-technical coach). Live site: https://thehormonemethodcoachingplatform.netlify.app
+Owner: Sammie (non-technical coach). Live site: https://app.thehormonemethod.com.au (the old thehormonemethodcoachingplatform.netlify.app address still works)
 Supabase project ref: zwfhrojonpvmyqdnwhwi. Netlify deploys every push to `main` (Personal plan, 1,000 credits a month; each production deploy costs 15). If the monthly credits run out, production deploys show "Skipped" and the live site stays on the last version.
 
 ## How changes ship (Sammie's rule)
@@ -19,6 +19,8 @@ Stages: 1 core (done), 2 workouts/meal plans/nutrition logging, 3 Stripe, onboar
 - VAPID_PUBLIC_KEY / VITE_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (push notifications)
 - RESEND_API_KEY (invite and welcome emails from sammie@thehormonemethod.com.au; optional EMAIL_FROM, REPLY_TO_EMAIL)
 - STRIPE_SECRET_KEY (sk_live_…, Stripe only shows it once), STRIPE_WEBHOOK_SECRET (whsec_…). Webhook destination: events from "Your account" (not Connected accounts), snapshot payload, URL <site>/.netlify/functions/stripe-webhook, events checkout.session.completed, invoice.payment_failed, customer.subscription.deleted. Zapier is also connected to her Stripe; leave it alone. If a webhook is missed, the Finish setup button on an invite checks Stripe and sets the client up.
+- OURA_CLIENT_ID / OURA_CLIENT_SECRET and WHOOP_CLIENT_ID / WHOOP_CLIENT_SECRET (wearables; redirect URI <site>/.netlify/functions/wearable-callback). A Connect button only shows once its pair is set.
+- HEALTH_SHORTCUT_URL (optional): the iCloud link to Sammie's "Send to Sammie" Apple Health Shortcut, which posts to <site>/.netlify/functions/wearable-push.
 New variables only take effect after the next deploy. Each variable needs scope Functions and a value for every deploy context (Production and Deploy Previews), or test links can't see it.
 
 ## Test links can lag one push behind
