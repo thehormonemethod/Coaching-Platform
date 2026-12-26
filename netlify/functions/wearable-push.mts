@@ -9,6 +9,21 @@ const n = (v: unknown) => {
   return isFinite(x) ? x : null
 }
 
+// "7 hr 25 min", "7h 25m", "7:25:00" or a list of those or of seconds: total minutes, or null for a bare number.
+function textMinutes(v: unknown): number | null {
+  if (Array.isArray(v)) {
+    const parts = v.map((x) => textMinutes(x) ?? (n(x) != null ? (n(x)! > 1440 ? n(x)! / 60 : n(x)!) : null)).filter((x): x is number => x != null)
+    return parts.length ? Math.round(parts.reduce((a, c) => a + c, 0)) : null
+  }
+  if (typeof v !== 'string') return null
+  const t = v.toLowerCase()
+  const clock = t.match(/^\s*(\d+):(\d{1,2})(?::(\d{1,2}))?\s*$/)
+  if (clock) return Math.round(+clock[1] * 60 + +clock[2] + (clock[3] ? +clock[3] / 60 : 0))
+  const h = t.match(/([\d.]+)\s*(?:h|hr|hrs|hour|hours)\b/), m = t.match(/([\d.]+)\s*(?:m|min|mins|minute|minutes)\b/), sec = t.match(/([\d.]+)\s*(?:s|sec|secs|second|seconds)\b/)
+  if (!h && !m && !sec) return null
+  return Math.round((h ? +h[1] * 60 : 0) + (m ? +m[1] : 0) + (sec ? +sec[1] / 60 : 0))
+}
+
 function dayIn(tz: string, offsetDays = 0) {
   const d = new Date(Date.now() - offsetDays * 86400000)
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
@@ -26,8 +41,8 @@ export default async (req: Request) => {
   const { data: p } = await admin.from('profiles').select('timezone').eq('id', link.client_id).single()
   const tz = p?.timezone || 'Australia/Sydney'
 
-  // Sleep can come in hours or minutes.
-  let sleep = n(b.sleep_minutes)
+  // Sleep can come in hours or minutes, as text like "7 hr 25 min" or "7:25:00", or as a list of pieces.
+  let sleep = n(b.sleep_minutes) ?? textMinutes(b.sleep)
   if (sleep == null && n(b.sleep_hours) != null) sleep = Math.round(n(b.sleep_hours)! * 60)
   // A bare number: up to 24 is hours, up to 1,440 is minutes, more is seconds (what Shortcuts gives for durations).
   if (sleep == null && n(b.sleep) != null) { const s = n(b.sleep)!; sleep = Math.round(s <= 24 ? s * 60 : s <= 1440 ? s : s / 60) }
