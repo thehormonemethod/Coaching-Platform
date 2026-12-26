@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { callFn } from '../lib/supabase'
 import { useLoad } from '../lib/data'
 import { ago, nice } from '../lib/dates'
-import { hm, loadWearables, SOURCE_NAME, summary } from '../lib/wearables'
+import { hm, loadWearables, SOURCE_NAME, summary, type WearDay } from '../lib/wearables'
 import { Loading } from './ui'
 
 function Tile({ k, v, unit, sub, warn }: { k: string; v: string; unit?: string; sub?: string; warn?: boolean }) {
@@ -16,6 +16,48 @@ function Tile({ k, v, unit, sub, warn }: { k: string; v: string; unit?: string; 
 }
 
 const r0 = (n: number) => Math.round(n).toLocaleString('en-AU')
+
+function lastDays(n: number) {
+  const out: string[] = []
+  const d = new Date()
+  for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i); out.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`) }
+  return out
+}
+
+/** Seven bars, one a day, with the week's average. */
+function Week({ title, rows, k, fmt, endYesterday }: { title: string; rows: WearDay[]; k: 'steps' | 'sleep_minutes'; fmt: (v: number) => string; endYesterday?: boolean }) {
+  const days = lastDays(endYesterday ? 8 : 7).slice(0, 7)
+  const by = new Map(rows.map((r) => [r.day, r[k]]))
+  const vals = days.map((d) => by.get(d) ?? null)
+  const have = vals.filter((v): v is number => v != null)
+  if (!have.length) return null
+  const max = Math.max(...have) || 1
+  const avg = have.reduce((a, c) => a + c, 0) / have.length
+  const H = 64
+  return (
+    <div>
+      <div className="between" style={{ marginBottom: 6 }}>
+        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)' }}>{title}, last 7 days</span>
+        <span className="small muted">Average {fmt(avg)}</span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, alignItems: 'end' }}>
+        {days.map((d, i) => {
+          const v = vals[i]
+          const label = new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'short' })
+          return (
+            <div key={d} title={`${new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}: ${v == null ? 'no data' : fmt(v)}`} style={{ textAlign: 'center' }}>
+              <div style={{ height: H, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+                {v == null ? <div style={{ width: '70%', height: 2, background: 'var(--line, #e8e2dc)', borderRadius: 2 }} /> : <div style={{ width: '70%', height: Math.max(3, (v / max) * H), background: 'var(--plum)', borderRadius: '4px 4px 0 0' }} />}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{label}</div>
+              <div style={{ fontSize: 11, color: 'var(--ink, inherit)' }}>{v == null ? '–' : k === 'steps' ? (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : r0(v)) : hm(v).replace(/m$/, '').replace(' ', '')}</div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 /** Your view of her ring or band: HRV, sleep, readiness, resting heart rate and steps. */
 export default function WearableSummary({ clientId, name }: { clientId: string; name: string }) {
@@ -53,6 +95,8 @@ export default function WearableSummary({ clientId, name }: { clientId: string; 
         {s.source !== 'whoop' && <Tile k="Steps" v={s.steps ? r0(s.steps.v) : '–'} sub={s.steps ? `${nice(s.steps.day + 'T12:00:00', { weekday: 'short' })}${s.stepsAvg ? ` · 7-day average ${r0(s.stepsAvg)}` : ''}` : undefined} />}
         {s.active && <Tile k="Active minutes" v={String(s.active.v)} sub={nice(s.active.day + 'T12:00:00', { weekday: 'short' })} />}
       </div>
+      {s.source !== 'whoop' && <Week title="Steps" rows={s.rows} k="steps" fmt={r0} endYesterday />}
+      <Week title="Sleep" rows={s.rows} k="sleep_minutes" fmt={(v) => hm(Math.round(v))} />
       {line.length > 1 && <div>
         <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 4 }}>HRV, last {line.length} days</div>
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img" aria-label="HRV trend">
