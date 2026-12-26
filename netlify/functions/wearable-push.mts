@@ -5,7 +5,7 @@ import { admin, json } from '../lib/shared.mts'
 
 const n = (v: unknown) => {
   if (v == null || v === '') return null
-  const x = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, '').replace(/[^0-9.\-]/g, ' ').trim().split(/\s+/)[0])
+  const x = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, '').replace(/[^0-9.-]/g, ' ').trim().split(/\s+/)[0])
   return isFinite(x) ? x : null
 }
 
@@ -29,7 +29,8 @@ export default async (req: Request) => {
   // Sleep can come in hours or minutes.
   let sleep = n(b.sleep_minutes)
   if (sleep == null && n(b.sleep_hours) != null) sleep = Math.round(n(b.sleep_hours)! * 60)
-  if (sleep == null && n(b.sleep) != null) { const s = n(b.sleep)!; sleep = Math.round(s <= 24 ? s * 60 : s) }
+  // A bare number: up to 24 is hours, up to 1,440 is minutes, more is seconds (what Shortcuts gives for durations).
+  if (sleep == null && n(b.sleep) != null) { const s = n(b.sleep)!; sleep = Math.round(s <= 24 ? s * 60 : s <= 1440 ? s : s / 60) }
   const today = { client_id: link.client_id, day: dayIn(tz), source: 'apple', updated_at: new Date().toISOString() } as Record<string, unknown>
   if (sleep != null) today.sleep_minutes = sleep
   if (n(b.hrv) != null) today.hrv = Math.round(n(b.hrv)! * 10) / 10
