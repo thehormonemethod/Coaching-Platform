@@ -21,15 +21,11 @@ export default function GroupPage() {
   const [settings, setSettings] = useState(false)
   if (!g) return <Loading />
   return (
-    <div className="wrap" style={{ maxWidth: 820 }}>
-      <div className="between">
-        <div className="row"><span style={{ width: 16, height: 16, borderRadius: 5, background: GROUP_COLOURS[g.colour] }} /><div><h1 style={{ fontSize: 32 }}>{g.name}</h1><div className="small muted">{KIND_LABEL[g.kind]}</div></div></div>
-        <div className="row">
-          {g.kind === 'group' && <button className="btn ghost sm" onClick={() => setMembers(true)}>Members</button>}
-          <button className="btn ghost sm" onClick={() => setSettings(true)}>Settings</button>
-        </div>
-      </div>
-      <GroupView key={g.id} g={g} meId={profile!.id} isCoach />
+    <div className="wrap" style={{ maxWidth: 1100 }}>
+      <GroupView key={g.id + (g.description ?? '')} g={g} meId={profile!.id} isCoach actions={<>
+        <button className="btn ghost sm" onClick={() => setSettings(true)}>Group settings</button>
+        {g.kind === 'group' && <button className="btn sm" onClick={() => setMembers(true)}>Manage members</button>}
+      </>} />
       {members && <Members g={g} onClose={() => setMembers(false)} />}
       {settings && <GroupSettings g={g} onClose={() => setSettings(false)} onSaved={() => { reload(); window.dispatchEvent(new Event('groups-changed')) }} onArchived={() => { window.dispatchEvent(new Event('groups-changed')); nav('/') }} />}
     </div>
@@ -74,13 +70,16 @@ function Members({ g, onClose }: { g: Group; onClose: () => void }) {
 function GroupSettings({ g, onClose, onSaved, onArchived }: { g: Group; onClose: () => void; onSaved: () => void; onArchived: () => void }) {
   const [name, setName] = useState(g.name)
   const [colour, setColour] = useState(g.colour)
-  async function save(e: React.FormEvent) { e.preventDefault(); await supabase.from('groups').update({ name, colour }).eq('id', g.id); onSaved(); onClose() }
+  const [description, setDescription] = useState(g.description ?? '')
+  async function save(e: React.FormEvent) { e.preventDefault(); await supabase.from('groups').update({ name, colour, description: description.trim() || null }).eq('id', g.id); onSaved(); onClose() }
   async function archive() { if (confirm(`Archive ${g.name}? Members won't see it any more.`)) { await supabase.from('groups').update({ archived: true }).eq('id', g.id); onArchived() } }
   return (
     <Modal title="Group settings" onClose={onClose}>
       <form className="stack" onSubmit={save}>
         <label className="field">Name<input required value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field">About this group<textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What it's for, and how you'd like members to use it" /></label>
         <ColourPick value={colour} onChange={setColour} />
+        <div className="small muted">{KIND_LABEL[g.kind]}</div>
         <button className="btn">Save</button>
         <button type="button" className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={archive}>Archive group</button>
       </form>
