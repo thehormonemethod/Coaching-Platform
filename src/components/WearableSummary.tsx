@@ -88,10 +88,10 @@ export default function WearableSummary({ clientId, name }: { clientId: string; 
       </div>
       {s.link?.last_error && <div className="small" style={{ color: '#8A5A2B' }}>Last sync didn't work: {s.link.last_error}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <Tile k="HRV" v={s.hrv ? String(Math.round(s.hrv.v)) : '–'} unit="ms" sub={s.hrvAvg ? `${hrvLow ? 'Below' : 'Around'} her 7-day average of ${Math.round(s.hrvAvg)}` : s.hrv ? nice(s.hrv.day + 'T12:00:00') : undefined} warn={!!hrvLow} />
+        {(s.source !== 'apple' || s.hrv) && <Tile k="HRV" v={s.hrv ? String(Math.round(s.hrv.v)) : '–'} unit="ms" sub={s.hrvAvg ? `${hrvLow ? 'Below' : 'Around'} her 7-day average of ${Math.round(s.hrvAvg)}` : s.hrv ? nice(s.hrv.day + 'T12:00:00') : undefined} warn={!!hrvLow} />}
         <Tile k="Sleep" v={s.sleep ? hm(s.sleep.v) : '–'} sub={[s.sleepScore && `Score ${s.sleepScore.v}`, s.deep && `${hm(s.deep.v)} deep`].filter(Boolean).join(' · ') || undefined} />
         {s.source !== 'apple' && <Tile k={recovery} v={s.readiness ? String(s.readiness.v) + (s.source === 'whoop' ? '%' : '') : '–'} sub={s.readinessAvg ? `7-day average ${Math.round(s.readinessAvg)}` : undefined} />}
-        <Tile k="Resting HR" v={s.rhr ? String(Math.round(s.rhr.v)) : '–'} unit="bpm" sub={s.rhrAvg ? `${rhrHigh ? 'Up on' : 'Around'} her usual ${Math.round(s.rhrAvg)}` : undefined} warn={!!rhrHigh} />
+        {(s.source !== 'apple' || s.rhr) && <Tile k="Resting HR" v={s.rhr ? String(Math.round(s.rhr.v)) : '–'} unit="bpm" sub={s.rhrAvg ? `${rhrHigh ? 'Up on' : 'Around'} her usual ${Math.round(s.rhrAvg)}` : undefined} warn={!!rhrHigh} />}
         {s.source !== 'whoop' && <Tile k="Steps" v={s.steps ? r0(s.steps.v) : '–'} sub={s.steps ? `${nice(s.steps.day + 'T12:00:00', { weekday: 'short' })}${s.stepsAvg ? ` · 7-day average ${r0(s.stepsAvg)}` : ''}` : undefined} />}
         {s.active && <Tile k="Active minutes" v={String(s.active.v)} sub={nice(s.active.day + 'T12:00:00', { weekday: 'short' })} />}
       </div>

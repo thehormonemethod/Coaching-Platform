@@ -8,7 +8,7 @@ import { useAuth } from '../lib/auth'
 
 const STEPS = [
   ['Get the Shortcut', 'Tap the button below. It opens the Shortcuts app with "Send to Sammie" ready to add. When it asks for your code, paste the one below.'],
-  ['Allow Health access', 'Run it once. Tap Allow for steps, sleep, HRV and resting heart rate when your iPhone asks.'],
+  ['Allow Health access', 'Run it once. Tap Allow for steps and sleep when your iPhone asks.'],
   ['Turn on the morning send', 'In Shortcuts, tap Automation, then + , Time of Day, 7:00am, Daily. Choose "Send to Sammie" and set it to run without asking.'],
 ]
 
@@ -72,7 +72,7 @@ export default function WearableCard() {
       </div>
       {apple.shortcut ? <a className="btn block" href={apple.shortcut}>Get the Shortcut</a> : <div className="small muted">Sammie will send you the Shortcut link.</div>}
       {toast}
-      <div className="small muted">It only sends steps, sleep, HRV and resting heart rate. Delete the Shortcut any time to stop.</div>
+      <div className="small muted">It only sends your steps and sleep. Delete the Shortcut any time to stop.</div>
     </div>
   )
 
@@ -92,9 +92,9 @@ export default function WearableCard() {
 
   const third = s.source === 'apple' ? { v: s.rhr ? String(Math.round(s.rhr.v)) : '–', k: 'Resting HR' } : { v: s.readiness ? String(s.readiness.v) + (s.source === 'whoop' ? '%' : '') : '–', k: s.source === 'whoop' ? 'Recovery' : 'Readiness' }
   const tiles = [
-    { v: s.hrv ? String(Math.round(s.hrv.v)) : '–', k: 'HRV ms' },
+    ...(s.source === 'apple' && !s.hrv ? [] : [{ v: s.hrv ? String(Math.round(s.hrv.v)) : '–', k: 'HRV ms' }]),
     { v: s.sleep ? hm(s.sleep.v) : '–', k: 'Sleep' },
-    third,
+    ...(s.source === 'apple' && !s.rhr ? [] : [third]),
     ...(s.source === 'whoop' ? [] : [{ v: s.steps ? (s.steps.v >= 1000 ? (s.steps.v / 1000).toFixed(1) + 'k' : String(s.steps.v)) : '–', k: 'Steps' }]),
   ]
   const link = s.link
