@@ -30,6 +30,7 @@ export default function WearableCard() {
   const [msg, setMsg] = useState('')
   const [apple, setApple] = useState<{ code: string; shortcut: string | null } | null>(null)
   const [busy, setBusy] = useState('')
+  const [more, setMore] = useState(false)
   useEffect(() => {
     const w = params.get('wearable')
     if (w) { setMsg(TOAST[w] ?? ''); params.delete('wearable'); setParams(params, { replace: true }) }
@@ -107,10 +108,13 @@ export default function WearableCard() {
       {toast}
       <div className="between small muted" style={{ gap: 8 }}>
         <span>Sammie can see these to guide your week.</span>
-        <span className="row" style={{ gap: 10 }}>
-          {s.source === 'apple' && <button className="linkbtn small" style={{ padding: 0 }} onClick={startApple}>Setup</button>}
-          <button className="linkbtn small" style={{ padding: 0 }} onClick={() => disconnect(s.source)}>Disconnect</button>
-        </span>
+        {more
+          ? <span className="row" style={{ gap: 10 }}>
+              {s.source === 'apple' && <button className="linkbtn small" style={{ padding: 0 }} onClick={startApple}>Setup</button>}
+              <button className="linkbtn small" style={{ padding: 0 }} onClick={() => disconnect(s.source)}>Disconnect</button>
+              <button className="linkbtn small" style={{ padding: 0 }} aria-label="Close" onClick={() => setMore(false)}>✕</button>
+            </span>
+          : <button className="linkbtn" style={{ padding: '0 4px', fontSize: 18, lineHeight: 1 }} aria-label="More options" onClick={() => setMore(true)}>⋯</button>}
       </div>
     </div>
   )
