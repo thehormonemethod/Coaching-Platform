@@ -7,9 +7,9 @@ import { hm, loadWearables, SOURCE_NAME, summary } from '../lib/wearables'
 import { useAuth } from '../lib/auth'
 
 const STEPS = [
-  ['Get the Shortcut', 'Tap the button below. It opens the Shortcuts app with "Send to Sammie" ready to add. When it asks for your code, paste the one below.'],
+  ['Get the Shortcut', 'Tap the button below. It opens the Shortcuts app with "Send to Sammie app" ready to add. When it asks for your code, paste the one below.'],
   ['Allow Health access', 'Run it once. Tap Allow for steps and sleep when your iPhone asks.'],
-  ['Turn on the morning send', 'In Shortcuts, tap Automation, then + , Time of Day, 7:00am, Daily. Choose "Send to Sammie" and set it to run without asking.'],
+  ['Turn on the morning send', 'In Shortcuts, tap Automation, then + , Time of Day, 7:00am, Daily. Choose "Send to Sammie app" and set it to run without asking.'],
 ]
 
 const TOAST: Record<string, string> = {
@@ -63,7 +63,7 @@ export default function WearableCard() {
       {STEPS.map(([t, d], i) => (
         <div key={t} className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
           <span style={{ width: 26, height: 26, borderRadius: 99, background: 'var(--petal)', color: 'var(--berry)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, flex: 'none' }}>{i + 1}</span>
-          <span><b style={{ fontWeight: 600 }}>{t}</b><br /><span className="small muted">{i === 0 && !apple.shortcut ? 'Sammie will send you a link that opens the Shortcuts app with "Send to Sammie" ready to add. When it asks for your code, paste the one below.' : d}</span></span>
+          <span><b style={{ fontWeight: 600 }}>{t}</b><br /><span className="small muted">{i === 0 && !apple.shortcut ? 'Sammie will send you a link that opens the Shortcuts app with "Send to Sammie app" ready to add. When it asks for your code, paste the one below.' : d}</span></span>
         </div>
       ))}
       <div className="soft between" style={{ gap: 8 }}>

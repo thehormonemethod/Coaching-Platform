@@ -28,7 +28,7 @@ export default async (req: Request) => {
       const { error } = await admin.from('wearable_links').upsert({ client_id: me.id, provider: 'apple', push_code: push }, { onConflict: 'client_id,provider' })
       if (error) return json({ error: error.message }, 500)
     }
-    return json({ code: push, shortcut: process.env.HEALTH_SHORTCUT_URL || null, endpoint: `${origin}/.netlify/functions/wearable-push` })
+    return json({ code: push, shortcut: process.env.HEALTH_SHORTCUT_URL || 'https://www.icloud.com/shortcuts/e0410416afef45019242348bea558802', endpoint: `${origin}/.netlify/functions/wearable-push` })
   }
 
   if (b.action === 'sync') {
