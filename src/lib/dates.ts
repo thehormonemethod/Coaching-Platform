@@ -20,7 +20,7 @@ export function ago(iso: string | null | undefined) {
   const days = Math.floor(ms / DAY)
   if (ms < 60000) return 'Just now'
   if (ms < 3600000) return `${Math.floor(ms / 60000)} min ago`
-  if (days < 1) return `${Math.floor(ms / 3600000)} hrs ago`
+  if (days < 1) { const h = Math.floor(ms / 3600000); return `${h} ${h === 1 ? 'hr' : 'hrs'} ago` }
   if (days === 1) return 'Yesterday'
   if (days < 14) return `${days} days ago`
   return `${Math.floor(days / 7)} weeks ago`

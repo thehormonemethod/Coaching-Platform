@@ -348,3 +348,5 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .install-dots i { width: 7px; height: 7px; border-radius: 99px; background: var(--rose); } .install-dots i.on { background: var(--berry); width: 20px; }
 .install-arrow { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); font-size: 26px; color: #fff; animation: install-bob 1.2s ease-in-out infinite; pointer-events: none; }
 @keyframes install-bob { 50% { transform: translate(-50%, 6px); } }
+
+@media (max-width: 900px) { .group-cols { grid-template-columns: 1fr !important; } }
