@@ -32,13 +32,14 @@ function Week({ title, rows, k, fmt, endYesterday }: { title: string; rows: Wear
   const have = vals.filter((v): v is number => v != null)
   if (!have.length) return null
   const max = Math.max(...have) || 1
-  const avg = have.reduce((a, c) => a + c, 0) / have.length
+  const total = have.reduce((a, c) => a + c, 0)
+  const avg = total / have.length
   const H = 64
   return (
     <div>
       <div className="between" style={{ marginBottom: 6 }}>
         <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)' }}>{title}, last 7 days</span>
-        <span className="small muted">Average {fmt(avg)}</span>
+        <span className="small muted">Total {fmt(total)} · Average {fmt(avg)}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, alignItems: 'end' }}>
         {days.map((d, i) => {
