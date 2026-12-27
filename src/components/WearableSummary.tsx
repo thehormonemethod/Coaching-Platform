@@ -17,16 +17,20 @@ function Tile({ k, v, unit, sub, warn }: { k: string; v: string; unit?: string; 
 
 const r0 = (n: number) => Math.round(n).toLocaleString('en-AU')
 
-function lastDays(n: number) {
+function lastDays(n: number, upTo?: string) {
   const out: string[] = []
-  const d = new Date()
+  const now = new Date()
+  const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  // Her days are in her own time zone, which can be a day ahead of yours.
+  const d = upTo && upTo > local ? new Date(upTo + 'T12:00:00') : now
   for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i); out.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`) }
   return out
 }
 
 /** Seven bars, one a day, with the week's average. */
 function Week({ title, rows, k, fmt, endYesterday }: { title: string; rows: WearDay[]; k: 'steps' | 'sleep_minutes'; fmt: (v: number) => string; endYesterday?: boolean }) {
-  const days = lastDays(endYesterday ? 8 : 7).slice(0, 7)
+  const latest = rows.reduce((m, r) => (r.day > m ? r.day : m), '')
+  const days = lastDays(endYesterday ? 8 : 7, latest).slice(0, 7)
   const by = new Map(rows.map((r) => [r.day, r[k]]))
   const vals = days.map((d) => by.get(d) ?? null)
   const have = vals.filter((v): v is number => v != null)
