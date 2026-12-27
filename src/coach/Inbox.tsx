@@ -208,7 +208,7 @@ function ChatWithEvents({ c, meId, onReview }: { c: Profile; meId: string; onRev
               </div>
             </div>) })
         } else {
-          const ratings = (x.form_snapshot ?? []).filter((q) => q.type === 'rating' && typeof x.answers[q.id] === 'number').slice(0, 4)
+          const ratings = (x.form_snapshot ?? []).filter((q) => q.type === 'rating' && typeof x.answers[q.id] === 'number').slice(0, 5)
           out.push({ id: x.id, at: x.submitted_at, node: (
             <div className="event-card">
               <div className="event-top"><span className="icon-chip"><Icon name="check" size={18} /></span><b style={{ flex: 1 }}>{first} checked in</b>{x.reviewed_at ? <span className="small muted">Reviewed</span> : <span className="pill">To review</span>}</div>
