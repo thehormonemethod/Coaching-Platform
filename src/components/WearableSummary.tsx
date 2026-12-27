@@ -29,21 +29,31 @@ function lastDays(n: number, upTo?: string) {
 
 /** Seven bars, one a day, with the week's average. */
 function Week({ title, rows, k, fmt, endYesterday }: { title: string; rows: WearDay[]; k: 'steps' | 'sleep_minutes'; fmt: (v: number) => string; endYesterday?: boolean }) {
+  const [back, setBack] = useState(0)
   const latest = rows.reduce((m, r) => (r.day > m ? r.day : m), '')
-  const days = lastDays(endYesterday ? 8 : 7, latest).slice(0, 7)
+  const earliest = rows.reduce((m, r) => (r[k] != null && (!m || r.day < m) ? r.day : m), '')
+  const all = lastDays((endYesterday ? 8 : 7) + back * 7, latest)
+  const days = all.slice(0, 7)
+  const canBack = !!earliest && days[0] > earliest
   const by = new Map(rows.map((r) => [r.day, r[k]]))
   const vals = days.map((d) => by.get(d) ?? null)
   const have = vals.filter((v): v is number => v != null)
-  if (!have.length) return null
+  if (!have.length && back === 0) return null
   const max = Math.max(...have) || 1
   const total = have.reduce((a, c) => a + c, 0)
-  const avg = total / have.length
+  const avg = have.length ? total / have.length : 0
+  const range = back === 0 ? 'last 7 days' : `${nice(days[0] + 'T12:00:00', { day: 'numeric', month: 'short' })} to ${nice(days[6] + 'T12:00:00', { day: 'numeric', month: 'short' })}`
+  const arrow = { background: 'none', border: '1px solid var(--line, #e8e2dc)', borderRadius: 999, width: 26, height: 26, padding: 0, cursor: 'pointer', color: 'var(--plum)', fontSize: 14, lineHeight: '24px' } as const
   const H = 64
   return (
     <div>
       <div className="between" style={{ marginBottom: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)' }}>{title}, last 7 days</span>
-        <span className="small muted">Total {fmt(total)} · Average {fmt(avg)}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button type="button" aria-label="Previous week" style={{ ...arrow, opacity: canBack ? 1 : 0.35 }} disabled={!canBack} onClick={() => setBack(back + 1)}>‹</button>
+          <button type="button" aria-label="Next week" style={{ ...arrow, opacity: back > 0 ? 1 : 0.35 }} disabled={back === 0} onClick={() => setBack(back - 1)}>›</button>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)' }}>{title}, {range}</span>
+        </span>
+        <span className="small muted">{have.length ? `Total ${fmt(total)} · Average ${fmt(avg)}` : 'No data this week'}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, alignItems: 'end' }}>
         {days.map((d, i) => {
@@ -66,7 +76,7 @@ function Week({ title, rows, k, fmt, endYesterday }: { title: string; rows: Wear
 
 /** Your view of her ring or band: HRV, sleep, readiness, resting heart rate and steps. */
 export default function WearableSummary({ clientId, name }: { clientId: string; name: string }) {
-  const { data, reload } = useLoad(() => loadWearables(clientId), [clientId])
+  const { data, reload } = useLoad(() => loadWearables(clientId, 120), [clientId])
   const [busy, setBusy] = useState(false)
   if (!data) return <div className="card"><Loading /></div>
   const s = summary(data.links, data.days)
