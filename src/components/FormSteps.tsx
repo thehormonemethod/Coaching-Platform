@@ -20,6 +20,24 @@ export function pagesOf(qs: Question[], firstTitle: string): Page[] {
 
 export const isBlank = (v: Answer | undefined) => v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
 
+/** False for a follow-up question whose trigger hasn't been answered that way. */
+export function isShown(q: Question, answers: Record<string, Answer>) {
+  if (!q.showIf) return true
+  const v = answers[q.showIf.id]
+  if (isBlank(v)) return false
+  const not = q.showIf.not
+  return Array.isArray(v) ? v.some((x) => !not.includes(x)) : !not.includes(String(v))
+}
+
+/** What's wrong with a typed number, or '' if it's fine. */
+function numberProblem(q: Question, v: Answer | undefined) {
+  if (q.type !== 'number' || isBlank(v)) return ''
+  const n = Number(v)
+  if (!Number.isFinite(n)) return `Please check the number for: ${q.label}`
+  if (q.max !== undefined && (n < 0 || n > q.max)) return `Please enter a number from 0 to ${q.max} for: ${q.label}`
+  return ''
+}
+
 /**
  * A check-in or weigh-in, one section per page, with a progress bar.
  * `focus` is the homework set at the last review: it becomes page 1, where she marks each one done, partly or not yet.
@@ -45,13 +63,16 @@ export default function FormSteps(props: {
   useEffect(() => { setErr(''); window.scrollTo({ top: 0 }) }, [step])
   const page = pages[Math.min(step, pages.length - 1)]
   if (!page) return null
+  const shown = page.qs.filter((q) => isShown(q, answers))
   const last = step >= pages.length - 1
   const [title, ...rest] = page.title.split(' ')
   const accent = rest.length ? rest.pop() : ''
 
   function next() {
-    const missing = page.qs.find((q) => q.required && q.type !== 'photos' && isBlank(answers[q.id]))
+    const missing = shown.find((q) => q.required && q.type !== 'photos' && isBlank(answers[q.id]))
     if (missing) { setErr(`Please answer: ${missing.label}`); return }
+    const bad = shown.map((q) => numberProblem(q, answers[q.id])).find(Boolean)
+    if (bad) { setErr(bad); return }
     if (last) props.onSubmit(); else setStep(step + 1)
   }
 
@@ -82,7 +103,7 @@ export default function FormSteps(props: {
         </div>
       )}
 
-      {page.qs.map((q) => <QuestionCard key={q.id} q={q} v={answers[q.id]} set={(v) => onAnswer(q.id, v)} photos={props.photos} onPhotos={props.onPhotos} extra={props.extraHints?.[q.id]} />)}
+      {shown.map((q) => <QuestionCard key={q.id} q={q} v={answers[q.id]} set={(v) => onAnswer(q.id, v)} photos={props.photos} onPhotos={props.onPhotos} extra={props.extraHints?.[q.id]} />)}
 
       {(err || props.error) && <div className="error">{err || props.error}</div>}
       <div className="row">

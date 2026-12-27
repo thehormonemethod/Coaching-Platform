@@ -45,6 +45,10 @@ export interface Question {
   hint?: string
   /** Words under the ends of a 1 to 5 rating */
   lo?: string; hi?: string
+  /** Highest number allowed, like 14 for "days out of the last 14" */
+  max?: number
+  /** Only ask this once question `id` is answered with something other than the `not` options */
+  showIf?: { id: string; not: string[] }
 }
 export type Answer = string | number | boolean | string[]
 

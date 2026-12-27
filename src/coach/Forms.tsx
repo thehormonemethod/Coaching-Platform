@@ -26,6 +26,12 @@ export default function Forms() {
     if (rows.length) await supabase.from('checkin_forms').insert(rows)
     reload()
   }
+  // Swaps in the latest questions on the same form, so clients and packages already using it stay on it
+  async function updateCheckin(f: CheckinForm) {
+    const { error } = await supabase.from('checkin_forms').update({ questions: CHECKIN_2 }).eq('id', f.id)
+    if (!error) await reload()
+    return error?.message ?? ''
+  }
   const has = (k: string, t?: string) => data?.some((f) => (f.kind ?? 'checkin') === k && (!t || f.title === t))
   if (!data) return <Loading />
   return (
@@ -46,13 +52,34 @@ export default function Forms() {
             </button>
           ))}
         </div>
-        {sel && <Editor key={sel.id} form={sel} onSaved={reload} onDeleted={() => { setSelId(''); reload() }} />}
+        {sel && <Editor key={sel.id + (isOldCheckin(sel) ? '-old' : '')} form={sel} onUpdate={isOldCheckin(sel) ? () => updateCheckin(sel) : undefined} onSaved={reload} onDeleted={() => { setSelId(''); reload() }} />}
       </div>
     </div>
   )
 }
 
-function Editor({ form, onSaved, onDeleted }: { form: CheckinForm; onSaved: () => void; onDeleted: () => void }) {
+/** Check In 2.0 as it was before the Dec 2026 rewording. */
+const isOldCheckin = (f: CheckinForm) => (f.kind ?? 'checkin') === 'checkin' && f.questions.some((q) => q.id === 'changed_what') && !f.questions.some((q) => q.id === 'feeling')
+
+function UpdateCard({ onUpdate }: { onUpdate: () => Promise<string> }) {
+  const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function go() { setBusy(true); const e = await onUpdate(); if (e) { setErr(e); setBusy(false) } }
+  return (
+    <div className="soft stack" style={{ background: 'var(--petal)', gap: 10 }}>
+      <b>Your new check-in questions are ready</b>
+      <span className="small">{sure ? 'This replaces every question on this form, including any changes you made to it here. Check-ins already sent stay as they are.' : 'The reworded version, with mood, what\'s coming up, and follow-ups that only show when they\'re needed.'}</span>
+      <span className="row">
+        {sure ? <><button className="btn sm" disabled={busy} onClick={go}>{busy ? 'Updating…' : 'Yes, update'}</button><button className="btn ghost sm" disabled={busy} onClick={() => setSure(false)}>Cancel</button></>
+          : <button className="btn sm" onClick={() => setSure(true)}>Use the new questions</button>}
+      </span>
+      {err && <div className="error">{err}</div>}
+    </div>
+  )
+}
+
+function Editor({ form, onUpdate, onSaved, onDeleted }: { form: CheckinForm; onUpdate?: () => Promise<string>; onSaved: () => void; onDeleted: () => void }) {
   const [f, setF] = useState(form)
   const [msg, setMsg] = useState('')
   const [sure, setSure] = useState(false)
@@ -73,6 +100,7 @@ function Editor({ form, onSaved, onDeleted }: { form: CheckinForm; onSaved: () =
   }
   return (
     <div className="card stack" style={{ gridColumn: 'span 2' }}>
+      {onUpdate && <UpdateCard onUpdate={onUpdate} />}
       <label className="field">Form name<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
       <label className="field">Intro message (optional)<textarea rows={2} value={f.intro ?? ''} onChange={(e) => setF({ ...f, intro: e.target.value })} placeholder="Shown at the top of the form" /></label>
       {f.kind === 'weighin' ? <p className="small muted" style={{ margin: 0 }}>Opens every week on the day check-ins open, with its own reminder. Numbers set to track on progress charts save to Progress.</p> : <>
@@ -90,6 +118,7 @@ function Editor({ form, onSaved, onDeleted }: { form: CheckinForm; onSaved: () =
             </select>
           </div>
           {q.type !== 'section' && <input aria-label="Hint" className="small" value={q.hint ?? ''} onChange={(e) => setQ(i, { hint: e.target.value || undefined })} placeholder="Hint under the question (optional)" />}
+          {q.showIf && <span className="small muted">Follow-up: only shows when it's needed, based on her answer to "{f.questions.find((x) => x.id === q.showIf!.id)?.label ?? 'a question you removed'}"</span>}
           {(q.type === 'one' || q.type === 'multi') && (
             <label className="field small">Options, one per line
               <textarea rows={Math.max(3, (q.options?.length ?? 0) + 1)} value={(q.options ?? []).join('\n')} onChange={(e) => setQ(i, { options: e.target.value.split('\n') })} onBlur={() => setQ(i, { options: (q.options ?? []).map((o) => o.trim()).filter(Boolean) })} />

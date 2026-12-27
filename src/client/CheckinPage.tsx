@@ -6,7 +6,7 @@ import { useLoad } from '../lib/data'
 import type { Answer, Checkin, CheckinForm, Question } from '../lib/types'
 import { isoDay, nice } from '../lib/dates'
 import { DEFAULT_QUESTIONS } from '../lib/defaults'
-import FormSteps, { isBlank, type FocusStatus } from '../components/FormSteps'
+import FormSteps, { isBlank, isShown, type FocusStatus } from '../components/FormSteps'
 import { Loading } from '../components/ui'
 import CheckinAnswers from '../components/CheckinAnswers'
 import { checkinStatus } from './useCheckinStatus'
@@ -47,13 +47,14 @@ export default function CheckinPage() {
   const set = (id: string, v: Answer) => setAnswers((a) => ({ ...a, [id]: v }))
 
   async function submit() {
-    const missing = qs.find((q) => q.required && q.type !== 'photos' && q.type !== 'section' && isBlank(answers[q.id]))
+    const asked = qs.filter((q) => isShown(q, answers))
+    const missing = asked.find((q) => q.required && q.type !== 'photos' && q.type !== 'section' && isBlank(answers[q.id]))
     if (missing) { setErr(`Please answer: ${missing.label}`); return }
     setBusy(true); setErr('')
     try {
       const photo_paths = await Promise.all(photos.map((f) => upload('photos', p.id, f)))
       const clean: Record<string, Answer> = {}
-      for (const q of qs) if (!isBlank(answers[q.id])) clean[q.id] = q.type === 'number' ? Number(answers[q.id]) : answers[q.id]
+      for (const q of asked) if (!isBlank(answers[q.id])) clean[q.id] = q.type === 'number' ? Number(answers[q.id]) : answers[q.id]
       if (!isBlank(answers.focus_note)) clean.focus_note = answers.focus_note
       const { data: c, error } = await supabase.from('checkins').insert({ client_id: p.id, form_id: data!.form?.id ?? null, form_snapshot: qs, answers: clean, photo_paths, focus_followup: focusStatus }).select().single()
       if (error) throw new Error(error.message)
