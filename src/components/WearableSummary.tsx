@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { callFn } from '../lib/supabase'
 import { useLoad } from '../lib/data'
 import { ago, nice } from '../lib/dates'
-import { hm, loadWearables, SOURCE_NAME, summary, type WearDay } from '../lib/wearables'
+import { hm, loadWearables, SHOW_WEARABLES, SOURCE_NAME, summary, type WearDay } from '../lib/wearables'
 import { Loading } from './ui'
 
 function Tile({ k, v, unit, sub, warn }: { k: string; v: string; unit?: string; sub?: string; warn?: boolean }) {
@@ -78,8 +78,9 @@ function Week({ title, rows, k, fmt, endYesterday }: { title: string; rows: Wear
 export default function WearableSummary({ clientId, name }: { clientId: string; name: string }) {
   const { data, reload } = useLoad(() => loadWearables(clientId, 120), [clientId])
   const [busy, setBusy] = useState(false)
-  if (!data) return <div className="card"><Loading /></div>
+  if (!data) return !SHOW_WEARABLES ? null : <div className="card"><Loading /></div>
   const s = summary(data.links, data.days)
+  if (!s && !SHOW_WEARABLES) return null
   if (!s) return (
     <div className="card stack" style={{ gap: 6 }}>
       <h2>Wearable</h2>

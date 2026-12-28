@@ -1,3 +1,6 @@
+/** Set aside for now: false hides the wearable card from clients and the empty one from the coach. Turn back on by making this true. */
+export const SHOW_WEARABLES: boolean = false
+
 import { supabase } from './supabase'
 
 export interface WearDay { client_id: string; day: string; source: string; hrv: number | null; resting_hr: number | null; sleep_minutes: number | null; deep_minutes: number | null; sleep_score: number | null; readiness: number | null; steps: number | null; active_minutes: number | null }
