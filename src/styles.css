@@ -89,7 +89,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .main { flex: 999 1 560px; min-width: 0; padding: 36px clamp(16px, 3vw, 48px) 64px; }
 .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
 /* Coach app on a phone: top bar, slide-in menu, quick tabs at the bottom */
-.coach-top, .coach-tabbar, .coach-menu-back { display: none; }
+.coach-top, .tabbar.coach-tabbar, .coach-menu-back { display: none; }
 @media (max-width: 760px) {
   .shell { display: block; }
   .coach-top { display: flex; position: sticky; top: 0; z-index: 30; align-items: center; justify-content: space-between; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--line); }
@@ -98,7 +98,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
   .menu-open .side { transform: none; box-shadow: 12px 0 40px rgba(26,34,50,.12); }
   .coach-menu-back { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(26,34,50,.3); }
   .side a { min-height: 46px; }
-  .coach-tabbar { display: flex; z-index: 30; }
+  .tabbar.coach-tabbar { display: flex; z-index: 30; }
   .main { padding: 20px 16px calc(96px + env(safe-area-inset-bottom)); }
   .main:has(> .inbox) { padding: 0 0 calc(76px + env(safe-area-inset-bottom)); height: auto; }
   .inbox { height: calc(100dvh - 140px - env(safe-area-inset-bottom)) !important; }
