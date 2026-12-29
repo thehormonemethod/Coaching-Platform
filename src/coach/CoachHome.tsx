@@ -8,6 +8,7 @@ import { Icon } from '../components/ui'
 import type { Checkin, Profile, Task } from '../lib/types'
 import { ago, greeting, isoDay, nice, startOfTodayIso } from '../lib/dates'
 import { Empty, Loading } from '../components/ui'
+import ActivityFeed from './ActivityFeed'
 import { setReviewedQuietly } from '../lib/reviews'
 import ClientTable from './ClientTable'
 import NewClient from './NewClient'
@@ -84,6 +85,8 @@ export default function CoachHome() {
           <Link to="/clients" className="attn-tile"><span className="icon-chip"><Icon name="user" size={20} /></span><span><b>{active.length}</b>Active clients</span></Link>
         </div>
       </div>
+
+      <ActivityFeed clients={byId} />
 
       <div className="masonry">
         <div className="card">

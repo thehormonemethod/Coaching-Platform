@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLoad } from '../lib/data'
 import { isoDay, nice } from '../lib/dates'
@@ -35,6 +36,16 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
   const [deleting, setDeleting] = useState<Program | null>(null)
   const [openLog, setOpenLog] = useState<WLog | null>(null)
   const [adding, setAdding] = useState('')
+  // Opened from the activity feed: go to that week and show what they logged
+  const [params, setParams] = useSearchParams()
+  const logId = params.get('log')
+  useEffect(() => {
+    if (!logId) return
+    supabase.from('workout_logs').select('*').eq('id', logId).eq('client_id', c.id).maybeSingle().then(({ data: l }) => {
+      if (l) { setFrom(mondayOf((l as WLog).done_on)); setOpenLog(l as WLog) }
+      setParams({}, { replace: true })
+    })
+  }, [logId, c.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const first = c.full_name.split(' ')[0]
 
   if (!data) return <Loading />
