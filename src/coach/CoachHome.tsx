@@ -8,6 +8,7 @@ import { Icon } from '../components/ui'
 import type { Checkin, Profile, Task } from '../lib/types'
 import { ago, greeting, isoDay, nice, startOfTodayIso } from '../lib/dates'
 import { Empty, Loading } from '../components/ui'
+import { setReviewedQuietly } from '../lib/reviews'
 import ClientTable from './ClientTable'
 import NewClient from './NewClient'
 import TaskList from './TaskList'
@@ -16,6 +17,7 @@ export default function CoachHome() {
   const { profile } = useAuth()
   const [adding, setAdding] = useState(false)
   const [note, setNote] = useState('')
+  const [ticked, setTicked] = useState<Checkin[]>([]) // reviewed just now, kept in the list so she can undo
   const [nudged, setNudged] = useState<string[]>([])
   const { data, reload } = useLoad(async () => {
     const [clients, last, weights, pending, unread, tasks, protos] = await Promise.all([
@@ -50,6 +52,15 @@ export default function CoachHome() {
     if (msg) callFn('notify', { message_id: msg.id }).catch(() => {})
     setNudged((n) => [...n, c.id])
   }
+  async function tick(c: Checkin, on: boolean) {
+    try {
+      await setReviewedQuietly(c.id, on)
+      setTicked((t) => (on ? [...t, c] : t.filter((x) => x.id !== c.id))); reload()
+    } catch (e) { setNote((e as Error).message) }
+  }
+  const isTicked = (c: Checkin) => ticked.some((x) => x.id === c.id)
+  const waiting = data.pending.filter((c) => !isTicked(c))
+  const reviewRows = [...waiting, ...ticked].sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
   const soon = ending.filter((e) => e.days <= 14 && e.days >= -7).sort((a, b) => a.days - b.days)
 
   return (
@@ -66,7 +77,7 @@ export default function CoachHome() {
       <div className="card">
         <h2>Needs attention</h2>
         <div className="attn">
-          <Link to="/checkins" className="attn-tile"><span className="icon-chip"><Icon name="check" size={20} /></span><span><b>{data.pending.length}</b>Check-ins to review</span></Link>
+          <Link to="/checkins" className="attn-tile"><span className="icon-chip"><Icon name="check" size={20} /></span><span><b>{waiting.length}</b>Check-ins to review</span></Link>
           <a href="#missed" className="attn-tile"><span className="icon-chip"><Icon name="bell" size={20} /></span><span><b>{missed.length}</b>Missed check-ins</span></a>
           <a href="#ending" className="attn-tile"><span className="icon-chip"><Icon name="calendar" size={20} /></span><span><b>{soon.filter((e) => e.days >= 0).length}</b>Ending in 14 days</span></a>
           <Link to="/tasks" className="attn-tile"><span className="icon-chip"><Icon name="list" size={20} /></span><span><b>{data.tasks.filter((t) => !t.done_at).length}</b>Tasks today</span></Link>
@@ -77,12 +88,17 @@ export default function CoachHome() {
       <div className="masonry">
         <div className="card">
           <h2 style={{ marginBottom: 8 }}>Check-ins to review</h2>
-          {data.pending.length === 0 ? <Empty>All caught up 🤎</Empty> : data.pending.map((c) => (
-            <Link key={c.id} to={`/clients/${c.client_id}/checkins?c=${c.id}`} className="item">
-              <span className="dot on" style={{ width: 10, height: 10 }} />
-              <span style={{ flex: 1 }}><b>{byId[c.client_id]?.full_name ?? 'Client'}</b><br /><span className="small muted">Sent {ago(c.submitted_at).toLowerCase()}</span></span>
-              <span style={{ color: 'var(--berry)', fontWeight: 600 }}>Review</span>
-            </Link>
+          {reviewRows.length === 0 ? <Empty>All caught up 🤎</Empty> : reviewRows.map((c) => (
+            <div key={c.id} className="item" style={{ flexWrap: 'wrap', rowGap: 8 }}>
+              <span className={isTicked(c) ? 'dot' : 'dot on'} style={{ width: 10, height: 10, flex: 'none' }} />
+              <Link to={`/clients/${c.client_id}/checkins?c=${c.id}`} style={{ flex: '1 1 110px', minWidth: 0, color: 'inherit', textDecoration: 'none' }}><b>{byId[c.client_id]?.full_name ?? 'Client'}</b><br /><span className="small muted">Sent {ago(c.submitted_at).toLowerCase()}</span></Link>
+              {isTicked(c) ? <span className="small muted">Reviewed <button className="linkbtn small" onClick={() => tick(c, false)}>Undo</button></span> : (
+                <span className="row" style={{ gap: 8 }}>
+                  <button className="btn quiet sm" title="Ticks it off without sending anything" onClick={() => tick(c, true)}>Mark reviewed</button>
+                  <Link to={`/clients/${c.client_id}/checkins?c=${c.id}`} className="btn sm">Review</Link>
+                </span>
+              )}
+            </div>
           ))}
         </div>
         <div className="card" id="missed">
