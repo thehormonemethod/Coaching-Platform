@@ -84,8 +84,8 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   }
 
   return (
-    <div className="stack" style={compact ? { height: '100%', gap: 0 } : undefined}>
-      <div className="chat" style={compact ? { flex: 1, overflowY: 'auto', padding: 16 } : undefined}>
+    <div className="stack" style={compact ? { height: '100%', flex: 1, minHeight: 0, gap: 0 } : undefined}>
+      <div className="chat" style={compact ? { flex: 1, minHeight: 0, overflowY: 'auto', padding: 16 } : undefined}>
         {msgs.length === 0 && events.length === 0 && <div className="empty">No messages yet. Say hi 🤍</div>}
         {[...msgs.map((m) => ({ at: m.created_at, m })), ...events.map((e) => ({ at: e.at, e }))].sort((a, b) => a.at.localeCompare(b.at)).map((it) => {
           if ('e' in it) return <div key={'e' + it.e.id} className="chat-event">{it.e.node}</div>
