@@ -30,7 +30,7 @@ export default function ProtocolsPage() {
       <div className="chips" role="tablist">{['Protocols', 'Labs', 'Learn'].map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`chip ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab === 'Labs' ? <LabsView clientId={profile!.id} /> : tab === 'Learn' ? <LearnRows /> : <>
         {!cur ? <div className="card"><Empty>Your first protocol will show up here.</Empty></div>
-          : cur.blocks ? <BuiltProtocol p={cur} phase={phaseNo(cur)} clientId={profile!.id} />
+          : cur.blocks ? <BuiltProtocol p={cur} phase={phaseNo(cur)} clientId={profile!.id} onPdf={() => setView(cur)} />
           : (
             <div className="proto-hero">
               <div className="proto-k">Current</div>
@@ -54,7 +54,7 @@ export default function ProtocolsPage() {
   )
 }
 
-function BuiltProtocol({ p, phase, clientId }: { p: Protocol; phase: number; clientId: string }) {
+function BuiltProtocol({ p, phase, clientId, onPdf }: { p: Protocol; phase: number; clientId: string; onPdf: () => void }) {
   const nav = useNavigate()
   const blocks = (p.blocks ?? []).filter(hasContent)
   const today = isoDay(new Date())
@@ -89,7 +89,10 @@ function BuiltProtocol({ p, phase, clientId }: { p: Protocol; phase: number; cli
         <div className="proto-title">{p.title}</div>
         <div className="small">{day >= 1 ? `Day ${day}${span > 0 ? ` of ${span}` : ''}` : `Starts ${nice(p.starts_on!, { day: 'numeric', month: 'long' })}`}{p.length_label ? ` · ${p.length_label}` : ''} · from Sammie</div>
         {span > 0 && day >= 1 && <div className="proto-bar"><i style={{ width: `${Math.min(100, Math.round((day / span) * 100))}%` }} /></div>}
-        <Link className="btn proto-btn" to={`/protocol/${p.id}`}>Download PDF</Link>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {p.file_path && <button className="btn proto-btn" onClick={onPdf}>Open your PDF</button>}
+          <Link className="btn proto-btn" to={`/protocol/${p.id}`}>{p.file_path ? 'Phase summary' : 'Download PDF'}</Link>
+        </div>
       </div>
 
       {(total > 0 || targets.length > 0) && (
@@ -128,7 +131,7 @@ function BuiltProtocol({ p, phase, clientId }: { p: Protocol; phase: number; cli
           {more.map((b) => (
             <div key={b.id} className="proto-acc">
               <button onClick={() => setOpen({ ...open, [b.id]: !open[b.id] })} aria-expanded={!!open[b.id]}>{b.k === 'supps' ? 'Supplements and why' : blockInfo(b.k).label}<Icon name={open[b.id] ? 'up' : 'down'} size={18} /></button>
-              {open[b.id] && <div className="stack" style={{ gap: 10, paddingBottom: 14 }}><Detail b={b} />{b.k === 'meals' && <button className="btn" onClick={() => nav('/food/plan')}>Plan my meals in Food</button>}</div>}
+              {open[b.id] && <div className="stack" style={{ gap: 10, paddingBottom: 14 }}>{b.pdf && <div className="row" style={{ gap: 10, flexWrap: 'wrap', justifyContent: 'space-between' }}><span>Please see your PDF from Sammie for this.</span>{p.file_path && <button className="btn sm" onClick={onPdf}>Open your PDF</button>}</div>}<Detail b={b} />{b.k === 'meals' && <button className="btn" onClick={() => nav('/food/plan')}>Plan my meals in Food</button>}</div>}
             </div>
           ))}
         </div>
