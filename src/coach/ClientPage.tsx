@@ -27,6 +27,7 @@ import ProtocolBuilder from './ProtocolBuilder'
 import ClientLabs from './ClientLabs'
 import WearableSummary from '../components/WearableSummary'
 import { focusOf, type PBlock } from '../lib/protocol'
+import { reviewedQuietly, setReviewedQuietly } from '../lib/reviews'
 import { currentFocus, FocusList, previousFocus, STATUS, type FollowStatus } from '../components/Focus'
 
 const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['workouts', 'Workouts'], ['nutrition', 'Nutrition'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['labs', 'Labs'], ['messages', 'Messages'], ['progress', 'Progress'], ['settings', 'Settings']]
@@ -283,7 +284,14 @@ export function Checkins({ c }: { c: Profile }) {
       const { error } = await supabase.from('checkins').update({ review, review_audio_path, focus: focusDraft.trim() ? [...focus, focusDraft.trim()] : focus, reviewed_at: new Date().toISOString() }).eq('id', sel.id)
       if (error) throw new Error(error.message)
       callFn('notify', { checkin_id: sel.id }).catch(() => {})
-      setEditing(false); setMsg(`${first} got a notification. The review sits with this check-in in her app.`); reload()
+      setEditing(false); setMsg(`${first} got a notification. The review sits with this check-in in her app.`); reload(); window.dispatchEvent(new Event('reviews-changed'))
+    } catch (e) { setMsg((e as Error).message) }
+  }
+  async function quiet(on: boolean) {
+    if (!sel) return
+    try {
+      await setReviewedQuietly(sel.id, on)
+      setEditing(!on); setMsg(on ? `Ticked off. Nothing was sent to ${first}.` : 'Back on your to-review list.'); reload()
     } catch (e) { setMsg((e as Error).message) }
   }
   async function follow(i: number, st: FollowStatus) {
@@ -298,6 +306,8 @@ export function Checkins({ c }: { c: Profile }) {
     if (m) callFn('notify', { message_id: m.id }).catch(() => {})
     setMsg(`Shared in your chat with ${first}.`)
   }
+
+  const drafting = Boolean(review.trim() || audio || recording || focus.length || focusDraft.trim())
 
   if (!data) return <Loading />
   if (!data.length) return <div className="card"><Empty>No check-ins yet. {first} is due {nice(nextDueIso(c, isoDay()), { weekday: 'long', day: 'numeric', month: 'short' })}.</Empty></div>
@@ -370,6 +380,23 @@ export function Checkins({ c }: { c: Profile }) {
                 <button className="btn ghost" onClick={toggleRec}><Icon name="mic" size={18} />{recording ? 'Stop recording' : audio ? 'Record again' : 'Record voice note'}</button>
                 {sel.reviewed_at && <button className="btn quiet" onClick={() => { setEditing(false); setReview(sel.review ?? '') }}>Cancel</button>}
               </div>
+              {!sel.reviewed_at && (
+                <div className="row" style={{ flexWrap: 'wrap', borderTop: '1px solid var(--rose)', paddingTop: 14, marginTop: 4 }}>
+                  <button className="btn quiet" onClick={() => quiet(true)} disabled={drafting}><span aria-hidden="true">✓</span>Check-in reviewed</button>
+                  <span className="small muted" style={{ flex: '1 1 220px' }}>{drafting ? "You've started a review. Send it, or clear it to tick this off without sending." : `Nothing to add? This ticks it off without sending ${first} anything.`}</span>
+                </div>
+              )}
+            </div>
+          ) : reviewedQuietly(sel) ? (
+            <div className="row" style={{ padding: '12px 18px', background: 'var(--petal)', borderRadius: 'var(--r)', flexWrap: 'wrap' }}>
+              <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: 99, background: 'var(--berry)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>✓</span>
+              <b style={{ color: 'var(--plum)' }}>Check-in reviewed</b>
+              <span className="small muted">{nice(sel.reviewed_at, { day: 'numeric', month: 'short', year: 'numeric' })} · nothing sent</span>
+              <span style={{ flex: 1 }} />
+              <span className="row" style={{ gap: 8 }}>
+                <button className="btn ghost sm" onClick={() => { setMsg(''); setEditing(true) }}>Write a review</button>
+                <button className="btn ghost sm" onClick={() => quiet(false)}>Undo</button>
+              </span>
             </div>
           ) : (
             <div style={{ border: '1px solid var(--rose)', borderRadius: 'var(--r)', overflow: 'hidden' }}>
