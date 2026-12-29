@@ -7,6 +7,7 @@ import { isoDay, nice } from '../lib/dates'
 import { addDaysIso } from '../lib/schedule'
 import { blocksOf, extrasOf, mondayOf, planFor, SECTIONS, targetText, WEEKDAYS, weekOf, youtubeId, type Block, type Program, type PWorkout, type SetLog, type WDay, type WLog } from '../lib/workouts'
 import { Empty, Icon, Loading } from '../components/ui'
+import { ActivityCard } from '../components/Activities'
 
 async function loadTraining(clientId: string, today: string) {
   const monday = mondayOf(today)
@@ -41,6 +42,7 @@ export default function Train() {
     <>
       <div><p className="kicker">Train</p><h1 style={{ fontSize: 34, marginTop: 6 }}>Your <em className="accent">workouts</em></h1></div>
       <div className="card tight"><Empty>Sammie hasn't added a program for you yet. It shows up here as soon as she does 🤎</Empty></div>
+      <ActivityCard clientId={profile!.id} mine />
     </>
   )
   const weekNo = current.start_date ? Math.floor((new Date(today).getTime() - new Date(current.start_date).getTime()) / (7 * 86400000)) + 1 : 1
@@ -105,6 +107,7 @@ export default function Train() {
           })}
         </div>
       </div>
+      <ActivityCard clientId={profile!.id} mine />
     </>
   )
 }

@@ -10,6 +10,7 @@ import { Empty, Icon, Loading, Modal } from '../components/ui'
 import { AssignModal, DeleteProgramModal, ProgramEditor } from './Workouts'
 import { WorkoutLogView } from '../components/WorkoutLogView'
 import ExerciseProgress from './ExerciseProgress'
+import { ActivityCard } from '../components/Activities'
 
 /** A client's workouts: calendar (drag and drop to move), their program, and what they logged. */
 export default function ClientWorkouts({ c }: { c: Profile }) {
@@ -167,6 +168,7 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
           <WorkoutLogView log={openLog} workout={openLog.workout_id ? wById[openLog.workout_id] : undefined} />
         </Modal>
       )}
+      <ActivityCard clientId={c.id} title={`${first}'s own activity`} days={60} />
     </div>
   )
 }
