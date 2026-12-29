@@ -28,6 +28,7 @@ export default function ProtocolDoc({ p, clientName, phase }: { p: Protocol; cli
 }
 
 export function hasContent(b: PBlock) {
+  if (b.pdf) return true
   if (b.k === 'supps') return (b.supps ?? []).some((s) => s.name.trim())
   if (b.k === 'meals') return (b.meals ?? []).some((m) => m.o1.title.trim() || m.o2?.title.trim())
   return (b.cards ?? []).some((c) => c.t.trim() || c.v.trim())
@@ -39,6 +40,7 @@ function Section({ b }: { b: PBlock }) {
     <section className="pdoc-sec">
       <h2 className="pdoc-bar"><i />{label}</h2>
       <div className="pdoc-box">
+        {b.pdf && <p style={{ margin: '0 0 8px', fontStyle: 'italic' }}>Please see your PDF from Sammie for this section.</p>}
         {b.k === 'supps' ? <Supps b={b} />
           : b.k === 'meals' ? <div className="pdoc-meals">{(b.meals ?? []).filter((m) => m.o1.title.trim() || m.o2?.title.trim()).map((m, i) => (
             <div className="pdoc-meal" key={i}>

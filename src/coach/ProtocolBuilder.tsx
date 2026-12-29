@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import { nice } from '../lib/dates'
 import type { Profile, Protocol, ProtocolTemplate, Supplement } from '../lib/types'
+import { hasContent } from '../components/ProtocolDoc'
 import { BLOCKS, BUILT_IN, blockInfo, cloneBlocks, newBlock, TICKABLE, TIMES, uid, type PBlock, type PCard, type PMeal, type POpt, type PSupp } from '../lib/protocol'
 import { Empty, Icon, Loading } from '../components/ui'
 import ProtocolViewer from '../components/ProtocolViewer'
@@ -77,10 +78,45 @@ function FileProtocol({ p, phase, onDeleted }: { p: Protocol; phase: number; onD
 }
 
 function summary(b: PBlock) {
+  if (b.pdf && !hasContent({ ...b, pdf: false })) return 'Points her to your PDF'
   if (b.k === 'supps') return (b.supps ?? []).map((s) => s.name).filter(Boolean).join(', ')
   if (b.k === 'meals') return (b.meals ?? []).map((m) => m.o1.title ? `${m.name}: ${m.o1.title}` : m.name).join(' · ')
   if (b.k === 'focus' || b.k === 'why') return (b.cards ?? []).map((x) => x.v || x.t).filter(Boolean).join(' · ')
   return (b.cards ?? []).map((x) => x.t || x.v).filter(Boolean).join(' · ')
+}
+
+/** A PDF attached to a built phase, for sections that say "see your PDF". */
+function PdfRow({ p, c, onChange, setErr }: { p: Protocol; c: Profile; onChange: () => void; setErr: (s: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [path, setPath] = useState(p.file_path)
+  const [view, setView] = useState(false)
+  async function pick(file: File | undefined) {
+    if (!file) return
+    setBusy(true); setErr('')
+    try {
+      const fp = await upload('protocols', c.id, file)
+      const { error } = await supabase.from('protocols').update({ file_path: fp }).eq('id', p.id)
+      if (error) throw error
+      setPath(fp); onChange()
+    } catch (e) { setErr((e as Error).message) }
+    setBusy(false)
+  }
+  async function remove() {
+    const { error } = await supabase.from('protocols').update({ file_path: null }).eq('id', p.id)
+    if (error) return setErr(error.message)
+    setPath(null); onChange()
+  }
+  return (
+    <div className="between" style={{ gap: 10, flexWrap: 'wrap', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 16, padding: '10px 14px' }}>
+      <span className="small"><b style={{ fontWeight: 600 }}>Your PDF</b> <span className="muted">{path ? 'Attached. She can open it from this phase.' : 'Attach your own meal plan or supplement PDF, then tick "Tell her to see her PDF" in those sections.'}</span></span>
+      <span className="row" style={{ gap: 8 }}>
+        {path && <button className="btn ghost sm" onClick={() => setView(true)}>View</button>}
+        <label className="btn ghost sm" style={{ cursor: 'pointer' }}>{busy ? 'Uploading…' : path ? 'Replace' : 'Attach PDF'}<input type="file" accept="application/pdf,image/*" className="hide" disabled={busy} onChange={(e) => pick(e.target.files?.[0])} /></label>
+        {path && <button className="linkbtn small" onClick={remove}>Remove</button>}
+      </span>
+      {view && path && <ProtocolViewer p={{ ...p, file_path: path }} onClose={() => setView(false)} />}
+    </div>
+  )
 }
 
 function PhaseEditor({ p, c, coachId, phase, status, onChange, onDeleted }: { p: Protocol; c: Profile; coachId: string; phase: number; status: string; onChange: () => void; onDeleted: () => void }) {
@@ -148,6 +184,8 @@ function PhaseEditor({ p, c, coachId, phase, status, onChange, onDeleted }: { p:
         </div>
       </details>
 
+      <PdfRow p={p} c={c} onChange={onChange} setErr={setErr} />
+
       <p className="small muted" style={{ margin: 0 }}>These blocks build {first}'s phone view and the PDF. Use the arrows to reorder them.</p>
       <div className="stack" style={{ gap: 10 }}>
         {blocks.length === 0 && <div className="pb-empty">No blocks yet. Add your first one below.</div>}
@@ -155,6 +193,7 @@ function PhaseEditor({ p, c, coachId, phase, status, onChange, onDeleted }: { p:
           <div className="pb-block" key={b.id}>
             <span className="pb-num">{i + 1}</span>
             <span style={{ flex: 1, minWidth: 0 }}><b>{blockInfo(b.k).label}</b><span className="pb-sum">{summary(b) || 'Empty. Tap Edit to fill it in.'}</span></span>
+            {b.pdf && <span className="pb-pill">See PDF</span>}
             {(TICKABLE.includes(b.k) || b.k === 'focus' || b.k === 'targets') && <span className="pb-pill today">On her Today list</span>}
             <button className="iconbtn sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="up" size={16} /></button>
             <button className="iconbtn sm" aria-label="Move down" disabled={i === blocks.length - 1} onClick={() => move(i, 1)}><Icon name="down" size={16} /></button>
@@ -242,6 +281,7 @@ function BlockPanel({ b, coachId, title, onClose }: { b: PBlock; coachId: string
         <div className="between"><div><p className="kicker">{title}</p><h1 style={{ fontSize: 30, marginTop: 6 }}>{info.label}</h1></div><button className="iconbtn" aria-label="Close" onClick={() => onClose(null)}><Icon name="x" /></button></div>
         <div className="panel-body">
           <p className="small muted" style={{ margin: 0 }}>{info.help}</p>
+          <label className="row small" style={{ gap: 8, fontWeight: 500 }}><input type="checkbox" checked={!!d.pdf} onChange={(e) => setD({ ...d, pdf: e.target.checked })} />Tell her to see her PDF for this section</label>
 
           {b.k === 'supps' && <>
             {supps.map((s, i) => (

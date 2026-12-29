@@ -6,7 +6,7 @@ export interface PCard { t: string; v: string }
 export interface POpt { recipe_id?: string | null; title: string; ingredients: string; kcal?: number | null }
 export interface PMeal { name: string; o1: POpt; o2: POpt | null; note: string }
 export interface PSupp { name: string; times: string; how: string; link: string }
-export interface PBlock { id: string; k: BlockKind; cards?: PCard[]; meals?: PMeal[]; supps?: PSupp[] }
+export interface PBlock { id: string; k: BlockKind; cards?: PCard[]; meals?: PMeal[]; supps?: PSupp[]; /** Point her to the attached PDF for this section */ pdf?: boolean }
 
 export const BLOCKS: { k: BlockKind; label: string; desc: string; help: string; pdf: string }[] = [
   { k: 'why', label: 'Why this phase', desc: 'Short explainers she reads first', help: 'Short explainers at the top of her protocol.', pdf: 'Why this phase' },
