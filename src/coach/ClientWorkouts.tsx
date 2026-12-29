@@ -6,7 +6,7 @@ import { addDaysIso } from '../lib/schedule'
 import { mondayOf, WEEKDAYS, type Program, type PWorkout, type WDay, type WLog } from '../lib/workouts'
 import type { Profile } from '../lib/types'
 import { Empty, Icon, Loading, Modal } from '../components/ui'
-import { AssignModal, ProgramEditor } from './Workouts'
+import { AssignModal, DeleteProgramModal, ProgramEditor } from './Workouts'
 import { WorkoutLogView } from '../components/WorkoutLogView'
 import ExerciseProgress from './ExerciseProgress'
 
@@ -17,19 +17,22 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
   const to = addDaysIso(from, 27)
   const { data, reload } = useLoad(async () => {
     const [progs, days, logs, templates] = await Promise.all([
-      supabase.from('programs').select('*').eq('client_id', c.id).eq('archived', false).order('start_date', { ascending: false }),
+      supabase.from('programs').select('*').eq('client_id', c.id).order('start_date', { ascending: false }),
       supabase.from('workout_days').select('*').eq('client_id', c.id).gte('on_date', from).lte('on_date', to),
       supabase.from('workout_logs').select('*').eq('client_id', c.id).gte('done_on', from).lte('done_on', to),
       supabase.from('programs').select('*').is('client_id', null).eq('archived', false).order('title'),
     ])
-    const programs = (progs.data ?? []) as Program[]
-    const { data: ws } = programs.length ? await supabase.from('program_workouts').select('*').in('program_id', programs.map((p) => p.id)) : { data: [] }
+    const all = (progs.data ?? []) as Program[]
+    const programs = all.filter((p) => !p.archived)
+    // Deleted programs' workouts are loaded too, so what they logged keeps its names
+    const { data: ws } = all.length ? await supabase.from('program_workouts').select('*').in('program_id', all.map((p) => p.id)) : { data: [] }
     return { programs, days: (days.data ?? []) as WDay[], logs: (logs.data ?? []) as WLog[], templates: (templates.data ?? []) as Program[], workouts: (ws ?? []) as PWorkout[] }
   }, [c.id, from])
   const [drag, setDrag] = useState<string | null>(null)
   const [pickTemplate, setPickTemplate] = useState(false)
   const [assign, setAssign] = useState<Program | null>(null)
   const [editing, setEditing] = useState('')
+  const [deleting, setDeleting] = useState<Program | null>(null)
   const [openLog, setOpenLog] = useState<WLog | null>(null)
   const [adding, setAdding] = useState('')
   const first = c.full_name.split(' ')[0]
@@ -58,6 +61,7 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
           </div>
           <div className="row">
             {current && <button className="btn ghost sm" onClick={() => setEditing(current.id)}>Edit {first}'s program</button>}
+            {current && <button className="btn ghost sm" onClick={() => setDeleting(current)}><Icon name="trash" size={16} />Delete</button>}
             <button className="btn sm" onClick={() => setPickTemplate(true)}>{current ? 'Assign next phase' : 'Assign a program'}</button>
           </div>
         </div>
@@ -124,6 +128,7 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
             <div key={p.id} className="item">
               <span style={{ flex: 1 }}><b>{p.title}</b><br /><span className="small muted">{p.location} · {p.weeks} weeks · {p.start_date ? `from ${nice(p.start_date + 'T12:00:00')}` : 'not started'}</span></span>
               <button className="btn ghost sm" onClick={() => setEditing(p.id)}>Edit</button>
+              <button className="iconbtn sm" aria-label={`Delete ${p.title}`} onClick={() => setDeleting(p)}><Icon name="trash" size={18} /></button>
             </div>
           ))}
         </div>
@@ -139,6 +144,7 @@ export default function ClientWorkouts({ c }: { c: Profile }) {
         </Modal>
       )}
       {assign && <AssignModal program={assign} clientId={c.id} onClose={() => setAssign(null)} onDone={reload} />}
+      {deleting && <DeleteProgramModal program={deleting} first={first} onClose={() => setDeleting(null)} onDone={() => { setDeleting(null); reload() }} />}
       {editing && (
         <Modal title={`${first}'s copy`} onClose={() => { setEditing(''); reload() }}>
           <div className="small muted">Changes here only affect {first}. Your template stays as it is.</div>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { callFn, supabase } from '../lib/supabase'
 import { getClients, useLoad } from '../lib/data'
 import { isoDay } from '../lib/dates'
-import { assignProgram, blocksOf, defaultDays, extrasOf, loadProgram, newGroupId, secOf, SECTIONS, targetText, WEEKDAYS, type Block, type Exercise, type GroupKind, type Program, type PWorkout, type Section, type WeekStep } from '../lib/workouts'
+import { assignProgram, blocksOf, defaultDays, deleteProgram, extrasOf, loadProgram, newGroupId, secOf, SECTIONS, targetText, WEEKDAYS, type Block, type Exercise, type GroupKind, type Program, type PWorkout, type Section, type WeekStep } from '../lib/workouts'
 import { LibraryPicker, videoHint, type LibEx } from './ExerciseLibrary'
 import { Empty, Icon, Loading, Modal } from '../components/ui'
 
@@ -15,6 +15,7 @@ export default function Workouts() {
   })
   const [selId, setSelId] = useState('')
   const [assigning, setAssigning] = useState<Program | null>(null)
+  const [deleting, setDeleting] = useState<Program | null>(null)
   const sel = data?.find((p) => p.id === selId) ?? data?.[0]
 
   async function create(location: string) {
@@ -41,15 +42,16 @@ export default function Workouts() {
             </button>
           ))}
         </div>
-        {sel ? <ProgramEditor key={sel.id} programId={sel.id} onChanged={reload} onAssign={setAssigning} /> : <div className="card"><Empty>Make your first template. You can reuse it for every client and tweak their copy.</Empty></div>}
+        {sel ? <ProgramEditor key={sel.id} programId={sel.id} onChanged={reload} onAssign={setAssigning} onDelete={setDeleting} /> : <div className="card"><Empty>Make your first template. You can reuse it for every client and tweak their copy.</Empty></div>}
       </div>
       {assigning && <AssignModal program={assigning} onClose={() => setAssigning(null)} />}
+      {deleting && <DeleteProgramModal program={deleting} onClose={() => setDeleting(null)} onDone={() => { setDeleting(null); setSelId(''); reload() }} />}
     </div>
   )
 }
 
 /** Edit a program (a template, or a client's own copy). */
-export function ProgramEditor({ programId, onChanged, onAssign, clientCopy }: { programId: string; onChanged?: () => void; onAssign?: (p: Program) => void; clientCopy?: boolean }) {
+export function ProgramEditor({ programId, onChanged, onAssign, onDelete, clientCopy }: { programId: string; onChanged?: () => void; onAssign?: (p: Program) => void; onDelete?: (p: Program) => void; clientCopy?: boolean }) {
   const { data, reload } = useLoad(() => loadProgram(programId), [programId])
   const [p, setP] = useState<Program | null>(null)
   const [ws, setWs] = useState<PWorkout[] | null>(null)
@@ -78,10 +80,6 @@ export function ProgramEditor({ programId, onChanged, onAssign, clientCopy }: { 
     setMsg(bad ? bad.message : 'Saved'); if (!bad) { setDirty(false); onChanged?.(); reload() }
     setTimeout(() => setMsg(''), 2500)
   }
-  async function archive() {
-    if (!confirm('Archive this template? Clients who already have it keep their copy.')) return
-    await supabase.from('programs').update({ archived: true }).eq('id', p!.id); onChanged?.()
-  }
 
   return (
     <div className="card stack">
@@ -89,6 +87,7 @@ export function ProgramEditor({ programId, onChanged, onAssign, clientCopy }: { 
         <input aria-label="Program name" value={p.title} onChange={(e) => upP('title', e.target.value)} style={{ fontFamily: 'var(--serif)', fontSize: 24, border: 0, padding: 0, flex: '1 1 240px', background: 'transparent' }} />
         <div className="row">
           {onAssign && <button className="btn ghost sm" onClick={() => onAssign(p)}>Assign to a client</button>}
+          {onDelete && <button className="btn ghost sm" onClick={() => onDelete(p)}><Icon name="trash" size={16} />Delete program</button>}
           <button className="btn sm" disabled={!dirty} onClick={save}>{dirty ? 'Save changes' : 'Saved'}</button>
         </div>
       </div>
@@ -117,8 +116,26 @@ export function ProgramEditor({ programId, onChanged, onAssign, clientCopy }: { 
           <WorkoutBlocks key={ws[open].id} exercises={ws[open].exercises} hasProg={!!p.progression?.length} step={p.progression?.[0]} onChange={(ex) => upW(open, { exercises: ex })} />
         </div>
       )}
-      {!clientCopy && <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={archive}>Archive template</button>}
     </div>
+  )
+}
+
+/** Check before deleting a template or a client's copy, and say what stays. */
+export function DeleteProgramModal({ program, first, onClose, onDone }: { program: Program; first?: string; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function go() {
+    setBusy(true); setErr('')
+    try { await deleteProgram(program); onDone() } catch (x) { setErr((x as Error).message); setBusy(false) }
+  }
+  return (
+    <Modal title={`Delete ${program.title}?`} onClose={onClose}>
+      <p style={{ margin: 0 }}>{program.client_id
+        ? `It comes off ${first}'s app, along with any workouts on the calendar that aren't done yet. Everything ${first} has already logged stays, and so does your template.`
+        : "This deletes the template for good. Clients who already have it keep their own copy, their calendar and everything they've logged."}</p>
+      {err && <div className="error">{err}</div>}
+      <div className="between"><button className="btn ghost sm" onClick={onClose}>Keep it</button><button className="btn" disabled={busy} onClick={go}>{busy ? 'Deleting…' : 'Delete program'}</button></div>
+    </Modal>
   )
 }
 
