@@ -48,3 +48,17 @@ export async function pushTo(userId: string, payload: { title: string; body: str
   }
   return sent
 }
+
+/**
+ * Tell a client something: save it for the bell in her app, then try her phone.
+ * Saving comes first and never stops the phone notification, so a missed one can still be found in the app.
+ */
+export async function tellClient(clientId: string, payload: { title: string; body: string; url: string }, bellTitle = payload.title) {
+  // One notice for a run of chat messages: the newest replaces an unread one.
+  if (payload.url === '/chat') await admin.from('notifications').delete().eq('user_id', clientId).eq('url', '/chat').is('read_at', null)
+  const { data, error } = await admin.from('notifications').insert({ user_id: clientId, title: bellTitle, body: payload.body.slice(0, 300), url: payload.url }).select('id').single()
+  if (error) console.error('notice not saved', error.message)
+  // ?n= lets the app mark it read when she opens it from her phone's notification.
+  const url = data && payload.url !== '/chat' ? `${payload.url}${payload.url.includes('?') ? '&' : '?'}n=${data.id}` : payload.url
+  return pushTo(clientId, { ...payload, url })
+}

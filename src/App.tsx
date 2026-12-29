@@ -20,6 +20,7 @@ import CoachSettings from './coach/CoachSettings'
 import ClientLayout from './client/ClientLayout'
 import CyclePage from './client/CyclePage'
 import Home from './client/Home'
+import NotificationsPage from './client/NotificationsPage'
 import CheckinPage from './client/CheckinPage'
 import WeighinPage from './client/WeighinPage'
 import ProtocolsPage from './client/ProtocolsPage'
@@ -80,6 +81,7 @@ function Gate() {
         <Route path="me" element={<Me />} />
         <Route path="intake/:id" element={<IntakePage />} />
         <Route path="cycle" element={<CyclePage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Route>
     </Routes>

@@ -350,3 +350,8 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 @keyframes install-bob { 50% { transform: translate(-50%, 6px); } }
 
 @media (max-width: 900px) { .group-cols { grid-template-columns: 1fr !important; } }
+
+/* Notification bell on the client's Home screen */
+.bell { position: relative; width: 48px; height: 48px; border-radius: 99px; background: #fff; border: 1px solid var(--line); color: var(--berry); display: flex; align-items: center; justify-content: center; flex: none; }
+.bell-count { position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 99px; background: var(--plum); color: #fff; border: 2px solid var(--blush); font-size: 11px; line-height: 1; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.notice-body { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.45; margin-top: 2px; }

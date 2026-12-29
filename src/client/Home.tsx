@@ -11,6 +11,7 @@ import { checkinStatus, weighinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
 import { IntakeCard } from './Intake'
 import InstallGuide from './InstallGuide'
+import { Bell } from './NotificationsPage'
 import { CycleCard } from './CyclePage'
 import WearableCard from './WearableCard'
 import { SHOW_WEARABLES } from '../lib/wearables'
@@ -54,7 +55,7 @@ export default function Home() {
     <>
       <div className="between">
         <div><p className="kicker">{nice(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1 style={{ fontSize: 34, marginTop: 6 }}>Hey <em className="accent">{first}</em></h1></div>
-        <Link to="/me" aria-label="Me"><Avatar name={p.full_name} path={p.avatar_path} /></Link>
+        <div className="row" style={{ gap: 10 }}><Bell /><Link to="/me" aria-label="Me"><Avatar name={p.full_name} path={p.avatar_path} /></Link></div>
       </div>
       <InstallGuide />
       <IntakeCard />
