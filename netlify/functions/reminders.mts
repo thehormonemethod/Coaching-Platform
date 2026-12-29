@@ -1,5 +1,5 @@
 import type { Config } from '@netlify/functions'
-import { admin, pushTo } from '../lib/shared.mts'
+import { admin, tellClient } from '../lib/shared.mts'
 import { addDaysIso, isDueOn, OPENS_DAYS_BEFORE } from '../../src/lib/schedule.ts'
 
 /** Runs every hour. In each client's time zone: 8am the day a check-in opens (Monday), and 8am on the due day (Wednesday, due by 6pm). */
@@ -7,6 +7,8 @@ export default async () => {
   const { data: clients } = await admin.from('profiles').select('id, full_name, checkin_day, checkin_every, checkin_anchor, timezone').eq('role', 'client').eq('status', 'active')
   const now = new Date()
   let sent = 0
+  // The bell keeps 30 days of notices.
+  await admin.from('notifications').delete().lt('created_at', new Date(now.getTime() - 30 * 86400000).toISOString())
   for (const c of clients ?? []) {
     const parts = new Intl.DateTimeFormat('en-AU', { timeZone: c.timezone || 'Australia/Sydney', hour: 'numeric', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
     const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
@@ -26,7 +28,7 @@ export default async () => {
       const { count } = await admin.from('checkins').select('id', { count: 'exact', head: true }).eq('client_id', c.id).eq('kind', 'weighin').gte('submitted_at', since)
       if (!count) {
         const { error } = await admin.from('reminder_log').insert({ client_id: c.id, kind: 'weighin-open', for_date: localDate })
-        if (!error) sent += await pushTo(c.id, { title: 'Weigh-in time', body: `Morning ${first}! Your weekly weigh-in is open. Weight, measurements and photos, about 3 minutes 🤎`, url: '/weigh-in' })
+        if (!error) sent += await tellClient(c.id, { title: 'Weigh-in time', body: `Morning ${first}! Your weekly weigh-in is open. Weight, measurements and photos, about 3 minutes 🤎`, url: '/weigh-in' })
       }
     }
     if (!kind) continue
@@ -38,7 +40,7 @@ export default async () => {
 
     const { error } = await admin.from('reminder_log').insert({ client_id: c.id, kind, for_date: localDate })
     if (error) continue // already sent
-    sent += await pushTo(c.id, msg)
+    sent += await tellClient(c.id, msg)
   }
   return new Response(JSON.stringify({ sent }))
 }

@@ -1,4 +1,4 @@
-import { admin, caller, json, pushTo } from '../lib/shared.mts'
+import { admin, caller, json, pushTo, tellClient } from '../lib/shared.mts'
 
 /** Called by the app right after something happens that the other person should hear about. */
 export default async (req: Request) => {
@@ -12,7 +12,7 @@ export default async (req: Request) => {
   if (b.message_id) {
     const { data: m } = await admin.from('messages').select('*').eq('id', b.message_id).single()
     if (!m || m.sender_id !== me.id) return json({ ok: false })
-    if (me.role === 'coach') await pushTo(m.client_id, { title: 'Sammie', body: m.body || 'Sent you something', url: '/chat' })
+    if (me.role === 'coach') await tellClient(m.client_id, { title: 'Sammie', body: m.body || (m.kind === 'voice' ? 'Sent you a voice note' : 'Sent you something'), url: '/chat' }, 'Message from Sammie')
     else if (me.coach_id) await pushTo(me.coach_id, { title: first(me.full_name), body: m.body || 'Sent you something', url: `/messages/${me.id}` })
   }
   // Coach reviewed a check-in
@@ -23,7 +23,7 @@ export default async (req: Request) => {
       const text = (c.review || '').replace(/\s+/g, ' ').trim()
       const hasLink = /https?:\/\//.test(text)
       const body = text ? (text.length > 120 ? text.slice(0, 117) + '…' : text) : c.review_audio_path ? 'Sammie sent you a voice note' : 'Tap to read what Sammie said'
-      await pushTo(c.client_id, { title: hasLink ? 'Your check-in review is in 🤎 (with a video)' : 'Your check-in review is in 🤎', body, url: `/checkin?c=${c.id}` })
+      await tellClient(c.client_id, { title: hasLink ? 'Your check-in review is in 🤎 (with a video)' : 'Your check-in review is in 🤎', body, url: `/checkin?c=${c.id}` })
     }
   }
   // Client sent a check-in
@@ -40,13 +40,13 @@ export default async (req: Request) => {
   // Coach uploaded a new protocol
   if (b.protocol_client_id && me.role === 'coach') {
     const { data: p } = await admin.from('profiles').select('coach_id').eq('id', b.protocol_client_id).single()
-    if (p?.coach_id === me.id) await pushTo(b.protocol_client_id, { title: 'New protocol from Sammie', body: 'Your updated plan is ready', url: '/protocols' })
+    if (p?.coach_id === me.id) await tellClient(b.protocol_client_id, { title: 'New protocol from Sammie', body: 'Your updated plan is ready', url: '/protocols' })
   }
   // Coach gave her a new training program
   if (b.program_id && me.role === 'coach') {
     const { data: pr } = await admin.from('programs').select('id, client_id, title, start_date').eq('id', b.program_id).single()
     const { data: p } = pr?.client_id ? await admin.from('profiles').select('coach_id').eq('id', pr.client_id).single() : { data: null }
-    if (pr && p?.coach_id === me.id) await pushTo(pr.client_id, { title: 'New training program 💪', body: `${pr.title} is ready in Train`, url: '/train' })
+    if (pr && p?.coach_id === me.id) await tellClient(pr.client_id, { title: 'New training program 💪', body: `${pr.title} is ready in Train`, url: '/train' })
   }
   return json({ ok: true })
 }
