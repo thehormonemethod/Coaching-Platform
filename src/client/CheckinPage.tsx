@@ -3,13 +3,14 @@ import { useSearchParams } from 'react-router-dom'
 import { callFn, supabase, upload } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
-import type { Answer, Checkin, CheckinForm, Question } from '../lib/types'
+import type { Answer, CheckinForm, Question } from '../lib/types'
 import { isoDay, nice } from '../lib/dates'
 import { DEFAULT_QUESTIONS } from '../lib/defaults'
 import FormSteps, { isBlank, isShown, type FocusStatus } from '../components/FormSteps'
 import { Loading } from '../components/ui'
 import CheckinAnswers from '../components/CheckinAnswers'
 import { checkinStatus } from './useCheckinStatus'
+import { reviewedQuietly } from '../lib/reviews'
 import { EVERY_LABEL } from '../lib/schedule'
 import { Linkify, ReviewAudio } from '../coach/ClientPage'
 
@@ -21,8 +22,8 @@ export default function CheckinPage() {
     let form: CheckinForm | null = null
     if (p.checkin_form_id) form = (await supabase.from('checkin_forms').select('*').eq('id', p.checkin_form_id).maybeSingle()).data as CheckinForm | null
     if (!form) form = (await supabase.from('checkin_forms').select('*').eq('kind', 'checkin').order('is_default', { ascending: false }).order('created_at').limit(1)).data?.[0] as CheckinForm | null
-    // The homework set at the last review, so she can say how it went
-    const prev = (await supabase.from('checkins').select('focus, reviewed_at').eq('client_id', p.id).eq('kind', 'checkin').not('reviewed_at', 'is', null).order('submitted_at', { ascending: false }).limit(1)).data?.[0] as Pick<Checkin, 'focus'> | undefined
+    // The homework set at the last review, so she can say how it went. One ticked off without a review keeps the homework before it.
+    const prev = status.all.find((c) => c.reviewed_at && !reviewedQuietly(c))
     const workouts = (await supabase.from('workout_logs').select('id', { count: 'exact', head: true }).eq('client_id', p.id).gte('done_on', isoDay(new Date(Date.now() - 14 * 86400000)))).count ?? null
     return { status, form, focus: prev?.focus ?? [], workouts }
   })
@@ -106,7 +107,7 @@ export default function CheckinPage() {
             <div key={c.id} id={`ci-${c.id}`} style={{ borderTop: '1px solid var(--rose)', padding: '12px 0' }}>
               <button className="between" style={{ all: 'unset', cursor: 'pointer', display: 'flex', width: '100%', justifyContent: 'space-between' }} onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
                 <b>{nice(c.submitted_at, { weekday: 'short', day: 'numeric', month: 'short' })}</b>
-                {c.reviewed_at ? <span className="pill">Review in</span> : <span className="small muted">Waiting for review</span>}
+                {reviewedQuietly(c) ? <span className="small muted">Reviewed</span> : c.reviewed_at ? <span className="pill">Review in</span> : <span className="small muted">Waiting for review</span>}
               </button>
               {open === c.id && (
                 <div className="stack" style={{ marginTop: 12 }}>

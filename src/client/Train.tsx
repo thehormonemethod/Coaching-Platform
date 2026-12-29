@@ -164,7 +164,10 @@ export function DoWorkout() {
     for (const b of blocks) if (b.kind === 'circuit') for (const it of b.items) logged[it.i] = Array.from({ length: rounds[b.group!] ?? 0 }, (_, k) => ({ ...(sets![it.i]?.[k] ?? {}), done: true }))
     const row: Record<string, unknown> = { client_id: profile!.id, workout_id: w!.id, day_id: dayId, title: w!.title, done_on: isoDay(), sets: quick ? {} : logged, quick, notes: notes || null }
     if (Object.values(swaps).some(Boolean)) row.swaps = swaps
-    const r = existing ? await supabase.from('workout_logs').update(row).eq('id', existing.id) : await supabase.from('workout_logs').insert(row)
+    const write = (x: Record<string, unknown>) => (existing ? supabase.from('workout_logs').update(x).eq('id', existing.id) : supabase.from('workout_logs').insert(x))
+    let r = await write(row)
+    // The day came off the calendar while they were training: keep what they logged anyway
+    if (r.error?.code === '23503' && dayId) r = await write({ ...row, day_id: null })
     if (r.error) { setErr(r.error.message); setBusy(false); return }
     if (dayId) await supabase.from('workout_days').update({ done_at: new Date().toISOString() }).eq('id', dayId)
     setBusy(false); setDone(true)

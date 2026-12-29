@@ -83,6 +83,23 @@ export async function scheduleWorkouts(clientId: string, ws: PWorkout[], start: 
   }
 }
 
+/**
+ * Delete a program.
+ * A template goes for good: clients train from their own copies, so nothing of theirs points at it.
+ * A client's copy comes off their app and calendar, but its row stays (archived) because their
+ * logged sets are stored by exercise position and need it to show the exercise names.
+ */
+export async function deleteProgram(p: Pick<Program, 'id' | 'client_id'>) {
+  const check = (e: { message: string } | null) => { if (e) throw new Error(e.message) }
+  if (!p.client_id) { check((await supabase.from('programs').delete().eq('id', p.id)).error); return }
+  const { data: ws, error } = await supabase.from('program_workouts').select('id').eq('program_id', p.id)
+  check(error)
+  const ids = (ws ?? []).map((w) => w.id as string)
+  // Calendar first: if this fails the program is still listed, so it can be tried again.
+  if (ids.length) check((await supabase.from('workout_days').delete().in('workout_id', ids).is('done_at', null)).error)
+  check((await supabase.from('programs').update({ archived: true }).eq('id', p.id)).error)
+}
+
 /** Spread n workouts over the week: 3 → Mon Wed Fri, 4 → Mon Tue Thu Fri */
 export function defaultDays(n: number) {
   const patterns: Record<number, number[]> = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] }

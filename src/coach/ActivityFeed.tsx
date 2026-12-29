@@ -15,10 +15,11 @@ export default function ActivityFeed({ clients }: { clients: Record<string, Prof
   const { data, error, reload } = useLoad(recentActivity)
   const [kind, setKind] = useState<'all' | ActivityKind>('all')
   const [more, setMore] = useState(false)
-  // Catch up when she comes back to a tab she left open
+  // Catch up when she comes back to a tab she left open, or marks a check-in reviewed
   useEffect(() => {
     const f = () => { if (document.visibilityState === 'visible') reload() }
-    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f)
+    document.addEventListener('visibilitychange', f); window.addEventListener('reviews-changed', reload)
+    return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('reviews-changed', reload) }
   }, [reload])
 
   const items = (data ?? []).filter((a) => clients[a.client_id] && (kind === 'all' || a.kind === kind))
