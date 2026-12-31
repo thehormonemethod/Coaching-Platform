@@ -1,6 +1,8 @@
 import VoicePlayer from './VoicePlayer'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { callFn, supabase, upload, signedUrl } from '../lib/supabase'
+import { useLocation } from 'react-router-dom'
+import { START_KEY, clearUnread, markUnread, unreadChanged, unreadMarks } from '../lib/unread'
 import type { Message } from '../lib/types'
 import { time } from '../lib/dates'
 import { VoiceRecorder } from '../lib/recorder'
@@ -19,6 +21,11 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   const [picker, setPicker] = useState<string | null>(null)
   const [recording, setRecording] = useState(false)
   const [secs, setSecs] = useState(0)
+  const [replyTo, setReplyTo] = useState<Message | null>(null)
+  const [marked, setMarked] = useState<string | null>(null)
+  const isCoach = meId !== clientId
+  const reopened = useLocation().key === START_KEY // the app restarted on this chat, she didn't choose to open it
+  const box = useRef<HTMLTextAreaElement>(null)
   const rec = useRef<VoiceRecorder | null>(null)
   const end = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -38,8 +45,29 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
     const unread = msgs.filter((m) => m.sender_id !== meId && !m.read_at).map((m) => m.id)
-    if (unread.length) supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread).then(() => {})
+    if (unread.length) supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread).then(() => { if (isCoach) unreadChanged() })
   }, [msgs.length, events.length, meId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opening a chat clears her "mark as unread", but the app reloading on that chat doesn't.
+  useEffect(() => {
+    if (!isCoach) return
+    if (!reopened) clearUnread(clientId).catch(() => {})
+    const load = () => unreadMarks().then((m) => setMarked(m[clientId] ?? null))
+    if (reopened) load()
+    window.addEventListener('unread-changed', load)
+    return () => window.removeEventListener('unread-changed', load)
+  }, [clientId, isCoach]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function toggleUnread(m: Message) {
+    setErr('')
+    const was = marked, on = marked !== m.id
+    setMarked(on ? m.id : null)
+    ;(on ? markUnread(clientId, m.id) : clearUnread(clientId)).catch(() => { setMarked(was); setErr("That didn't save. Please try again.") })
+  }
+
+  const nameOf = (m: Message) => (m.sender_id === meId ? 'You' : isCoach ? placeholder.startsWith('Message ') ? placeholder.slice(8) : 'Client' : 'Sammie')
+  const preview = (m: Message) => m.body || (m.kind === 'voice' ? 'Voice note' : 'Attachment')
+  function startReply(m: Message) { setReplyTo(m); setPicker(null); box.current?.focus() }
 
   useEffect(() => {
     if (!recording) return
@@ -51,9 +79,10 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
     setBusy(true); setErr('')
     try {
       const attachment_path = fields.attachment ? await upload('attachments', clientId, fields.attachment) : null
-      const { data, error } = await supabase.from('messages').insert({ client_id: clientId, body: fields.body ?? '', attachment_path, kind: fields.kind ?? 'text' }).select().single()
+      const { data, error } = await supabase.from('messages').insert({ client_id: clientId, body: fields.body ?? '', attachment_path, kind: fields.kind ?? 'text', ...(replyTo ? { reply_to: replyTo.id } : {}) }).select().single()
       if (error) throw new Error(error.message)
       setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data as Message]))
+      setReplyTo(null)
       callFn('notify', { message_id: data.id }).catch(() => {})
       return true
     } catch (e) { setErr((e as Error).message); return false } finally { setBusy(false) }
@@ -91,15 +120,18 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
           if ('e' in it) return <div key={'e' + it.e.id} className="chat-event">{it.e.node}</div>
           const m = it.m
           const mine = m.sender_id === meId
+          const quoted = m.reply_to ? msgs.find((x) => x.id === m.reply_to) : undefined
           const rx = Object.values(m.reactions ?? {})
           return (
-            <div key={m.id} style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start', gap: 4 }}>
+            <div key={m.id} id={`msg-${m.id}`} style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start', gap: 4 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexDirection: mine ? 'row-reverse' : 'row', maxWidth: '100%' }}>
                 <div className={`bubble ${mine ? 'me' : ''}`}>
+                  {quoted && <button type="button" className="quote" aria-label={`Go to the message this replies to: ${preview(quoted)}`} onClick={() => document.getElementById(`msg-${quoted.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}><b>{nameOf(quoted)}</b><span>{preview(quoted)}</span></button>}
                   {m.body}
                   {m.attachment_path && <Attachment path={m.attachment_path} kind={m.kind} />}
                 </div>
                 <button className="iconbtn" style={{ width: 32, height: 32, color: 'var(--muted)' }} aria-label="React to this message" onClick={() => setPicker(picker === m.id ? null : m.id)}><Icon name="smile" size={18} /></button>
+                {!isCoach && <button className="iconbtn" style={{ width: 32, height: 32, color: 'var(--muted)', flex: 'none', marginLeft: -4, marginRight: -4 }} aria-label="Reply to this message" onClick={() => startReply(m)}><Icon name="reply" size={18} /></button>}
               </div>
               {picker === m.id && (
                 <div className="row" style={{ gap: 2, background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 99, padding: '2px 6px' }}>
@@ -109,6 +141,8 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
               <div className="row small muted" style={{ gap: 6 }}>
                 {rx.length > 0 && <span style={{ background: 'var(--paper)', border: '1px solid var(--rose)', borderRadius: 99, padding: '0 8px', fontSize: 14 }}>{rx.join(' ')}</span>}
                 <span style={{ fontSize: 12 }}>{time(m.created_at)}{mine && m.read_at ? ' · Seen' : ''}</span>
+                {isCoach && <button className="msg-act" onClick={() => startReply(m)}><Icon name="reply" size={15} /> Reply</button>}
+                {isCoach && !mine && <button className={'msg-act' + (marked === m.id ? ' on' : '')} aria-pressed={marked === m.id} onClick={() => toggleUnread(m)}><Icon name="unread" size={15} /> {marked === m.id ? 'Marked as unread' : 'Mark as unread'}</button>}
               </div>
             </div>
           )
@@ -117,6 +151,12 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
       </div>
       {err && <div className="error" style={compact ? { padding: '0 16px' } : undefined}>{err}</div>}
       <div style={compact ? { padding: 12, borderTop: '1px solid var(--rose)' } : undefined}>
+        {replyTo && (
+          <div className="replying">
+            <span style={{ flex: 1, minWidth: 0 }}><b>Replying to {replyTo.sender_id === meId ? 'yourself' : nameOf(replyTo)}</b><span>{preview(replyTo)}</span></span>
+            <button type="button" className="iconbtn" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><Icon name="x" size={18} /></button>
+          </div>
+        )}
         {recording ? (
           <div className="row" style={{ background: 'var(--petal)', borderRadius: 99, padding: '6px 6px 6px 16px' }}>
             <span className="dot on" style={{ width: 10, height: 10 }} />
@@ -129,7 +169,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
             <button type="button" className="iconbtn" aria-label="Attach a photo or file" onClick={() => file.current?.click()}><Icon name="plus" /></button>
             <input ref={file} type="file" className="hide" accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) post({ attachment: f, kind: 'file' }); e.target.value = '' }} />
             <label className="hide" htmlFor={`m-${clientId}-${compact}`}>Message</label>
-            <textarea id={`m-${clientId}-${compact}`} rows={1} style={{ minHeight: 46, borderRadius: 24 }} placeholder={placeholder} value={draft}
+            <textarea ref={box} id={`m-${clientId}-${compact}`} rows={1} style={{ minHeight: 46, borderRadius: 24 }} placeholder={placeholder} value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 700) { e.preventDefault(); send() } }} />
             {draft.trim()
