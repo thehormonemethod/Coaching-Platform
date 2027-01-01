@@ -29,3 +29,6 @@ Invite only: clients never see a booking button unless Sammie sends an invite (C
 
 ## Test links can lag one push behind
 Netlify sometimes builds a PR's deploy preview from GitHub's merge ref before it has caught up, so the test link serves the previous commit even though the status says success. After a push, check the deployed /index.html asset names against a local build; if stale, the next real push fixes it.
+
+## "View their app" (the eye icon)
+The coach sees a client's app at `/view-as/<client id>` inside a phone frame, signed in as herself (`src/lib/viewAs.ts`). Every change is turned away in `readOnlyFetch`. Two things to keep in mind when adding to the client app: anything that saves by itself on load (like marking messages read) must check `viewAs` first, and any query that relies on the database to hide rows needs the same filter for `viewAs`, because the coach can read more than the client. A function of ours that only looks something up needs adding to `READ_FNS`, or a page that calls it on load will keep redrawing.

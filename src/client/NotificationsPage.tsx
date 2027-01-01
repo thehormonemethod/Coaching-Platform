@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import { loadNotices, markRead, noticeIcon, noticeTime, type Notice } from '../lib/notices'
+import { viewAs } from '../lib/viewAs'
 import { Empty, Icon, Loading } from '../components/ui'
 
 /** Loads her notices, and again whenever she comes back to the app. */
@@ -61,7 +62,7 @@ export default function NotificationsPage() {
         <h1 style={{ fontSize: 32 }}>Your <em className="accent">notifications</em></h1>
         {fresh.length > 0 && <button className="linkbtn small" style={{ flex: 'none' }} onClick={async () => { await markRead(fresh.map((n) => n.id)); reload() }}>Mark all read</button>}
       </div>
-      {data.length === 0 && <div className="card tight"><Empty>Nothing yet. Messages, reviews and reminders from Sammie will show up here 🤎</Empty></div>}
+      {viewAs ? <div className="card tight"><Empty>This list is private to her phone, so it can't be shown here.</Empty></div> : data.length === 0 && <div className="card tight"><Empty>Nothing yet. Messages, reviews and reminders from Sammie will show up here 🤎</Empty></div>}
       {list('New', fresh)}
       {list('Earlier', old)}
       {data.length > 0 && <p className="small muted" style={{ margin: 0, textAlign: 'center' }}>Everything from the last 30 days stays here, even if your phone didn't buzz.</p>}

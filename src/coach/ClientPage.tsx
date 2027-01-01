@@ -24,6 +24,7 @@ import { cycleInfo, loadPeriods } from '../lib/cycle'
 import TaskList, { AddTask } from './TaskList'
 import ProtocolViewer from '../components/ProtocolViewer'
 import ProtocolBuilder from './ProtocolBuilder'
+import ClientAppView from './ClientAppView'
 import ClientLabs from './ClientLabs'
 import WearableSummary from '../components/WearableSummary'
 import { focusOf, type PBlock } from '../lib/protocol'
@@ -39,6 +40,7 @@ export default function ClientPage() {
     return data as Profile
   }, [id])
   const [side, setSide] = useState<Side>(null)
+  const [viewing, setViewing] = useState(false)
   if (!client) return <Loading />
   return (
     <div className={'wrap' + (side ? ' with-side' : '')}>
@@ -50,6 +52,7 @@ export default function ClientPage() {
               <Icon name={k === 'chat' ? 'chat' : k === 'tasks' ? 'check' : 'doc'} size={18} /> {k === 'chat' ? 'Chat' : k === 'tasks' ? 'Tasks' : 'Notes'}
             </button>
           ))}
+          <button className="btn ghost sm" onClick={() => setViewing(true)}><Icon name="eye" size={18} /> View their app</button>
           <Link to="/clients" className="btn ghost sm">All clients</Link>
         </div>
       </div>
@@ -68,6 +71,7 @@ export default function ClientPage() {
       {tab === 'tasks' && <ClientTasks c={client} />}
       {tab === 'settings' && <Settings c={client} onSaved={reload} />}
       {side && <SidePanel c={client} kind={side} onClose={() => setSide(null)} />}
+      {viewing && <ClientAppView client={client} onClose={() => setViewing(false)} />}
     </div>
   )
 }

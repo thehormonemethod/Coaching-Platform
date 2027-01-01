@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { forTags } from '../lib/viewAs'
 import { useLoad } from '../lib/data'
 import { addDays, isoDay, nice } from '../lib/dates'
 import { Link } from 'react-router-dom'
@@ -14,17 +15,18 @@ export default function Food() {
   const { profile: p } = useAuth()
   const [day, setDay] = useState(isoDay())
   const { data, reload } = useLoad(async () => {
-    const [logs, recent, books, plan, training] = await Promise.all([
+    const [logs, recent, bookRows, plan, training] = await Promise.all([
       supabase.from('food_logs').select('*').eq('client_id', p!.id).eq('day', day).order('created_at'),
       supabase.from('food_logs').select('*').eq('client_id', p!.id).order('created_at', { ascending: false }).limit(60),
       supabase.from('recipe_books').select('*').order('position').order('created_at'),
       supabase.from('meal_plan_items').select('*, recipe:recipes(*)').eq('client_id', p!.id).eq('day', day).order('created_at'),
       supabase.from('workout_days').select('id').eq('client_id', p!.id).eq('on_date', day).limit(1),
     ])
+    const books = forTags((bookRows.data ?? []) as RecipeBook[], p!.tags)
     const seen = new Set<string>()
     const uniq = ((recent.data ?? []) as FoodLog[]).filter((r) => { const k = r.name + r.amount; if (seen.has(k)) return false; seen.add(k); return true }).slice(0, 15)
-    const planItems = ((plan.data ?? []) as (PlanItem & { recipe: Recipe | null })[]).filter((i) => i.recipe)
-    return { logs: (logs.data ?? []) as FoodLog[], recent: uniq, books: (books.data ?? []) as RecipeBook[], plan: planItems, rest: !(training.data ?? []).length }
+    const planItems = ((plan.data ?? []) as (PlanItem & { recipe: Recipe | null })[]).filter((i) => i.recipe && books.some((b) => b.id === i.recipe!.book_id))
+    return { logs: (logs.data ?? []) as FoodLog[], recent: uniq, books, plan: planItems, rest: !(training.data ?? []).length }
   }, [day])
   const [adding, setAdding] = useState('')
   const [book, setBook] = useState<RecipeBook | null>(null)

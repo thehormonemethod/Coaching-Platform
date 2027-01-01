@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { callFn, supabase, upload } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { viewAs } from '../lib/viewAs'
 import { useLoad } from '../lib/data'
 import type { Answer, CheckinForm, Question } from '../lib/types'
 import { isoDay, nice } from '../lib/dates'
@@ -30,7 +31,7 @@ export default function CheckinPage() {
   const draftKey = `checkin-draft-${p.id}`
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => { try { return JSON.parse(localStorage.getItem(draftKey) || '{}') } catch { return {} } })
   const [focusStatus, setFocusStatus] = useState<Record<string, FocusStatus>>({})
-  useEffect(() => { localStorage.setItem(draftKey, JSON.stringify(answers)) }, [answers, draftKey])
+  useEffect(() => { if (!viewAs) localStorage.setItem(draftKey, JSON.stringify(answers)) }, [answers, draftKey])
   const [photos, setPhotos] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')

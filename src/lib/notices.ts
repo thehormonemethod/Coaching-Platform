@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { isoDay } from './dates'
+import { viewAs } from './viewAs'
 
 /** Something the client was told about, kept for 30 days behind the bell on her Home screen. */
 export interface Notice { id: string; title: string; body: string; url: string; read_at: string | null; created_at: string }
@@ -19,7 +20,7 @@ export async function loadNotices(clientId: string): Promise<Notice[]> {
 }
 
 export async function markRead(ids: string[]) {
-  if (ids.length) await supabase.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids).is('read_at', null)
+  if (ids.length && !viewAs) await supabase.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids).is('read_at', null)
 }
 
 export function noticeIcon(url: string) {

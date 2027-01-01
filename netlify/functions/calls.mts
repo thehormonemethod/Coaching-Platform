@@ -58,20 +58,24 @@ async function coach(me: Me, b: Record<string, unknown>, origin: string) {
       const { error } = await admin.from('call_invites').update({ status: 'closed' }).eq('id', b.invite_id).eq('coach_id', me.id).eq('status', 'open')
       return error ? json({ error: error.message }, 500) : json({ ok: true })
     }
+    case 'times': return json(await times('coach_id', me.id, b.invite_id)) // "View their app" shows her the same times
     case 'cancel': await cancel(me, String(b.call_id)); return json({ ok: true })
   }
   return json({ error: 'Unknown request' }, 400)
 }
 
+/** Free start times for an invite, for the client it was sent to or the coach who sent it. */
+async function times(whose: 'client_id' | 'coach_id', id: string, inviteId: unknown) {
+  const { data: inv } = await admin.from('call_invites').select('*').eq('id', inviteId).eq(whose, id).maybeSingle()
+  if (!inv || inv.status === 'closed') throw new Say('This invite has closed. Message Sammie if you still need a call.')
+  const { data: old } = await admin.from('calls').select('*').eq('invite_id', inv.id).eq('status', 'booked').maybeSingle()
+  const open = await openTimes(inv.coach_id, (old as Row | null) ?? undefined)
+  return { meet: open.settings.meet, types: open.types.map(({ id, name, minutes, about, starts }) => ({ id, name, minutes, about, starts })) }
+}
+
 async function client(me: Me, b: Record<string, unknown>) {
   switch (b.action) {
-    case 'times': {
-      const { data: inv } = await admin.from('call_invites').select('*').eq('id', b.invite_id).eq('client_id', me.id).maybeSingle()
-      if (!inv || inv.status === 'closed') throw new Say('This invite has closed. Message Sammie if you still need a call.')
-      const { data: old } = await admin.from('calls').select('*').eq('invite_id', inv.id).eq('status', 'booked').maybeSingle()
-      const open = await openTimes(inv.coach_id, (old as Row | null) ?? undefined)
-      return json({ meet: open.settings.meet, types: open.types.map(({ id, name, minutes, about, starts }) => ({ id, name, minutes, about, starts })) })
-    }
+    case 'times': return json(await times('client_id', me.id, b.invite_id))
     case 'book': return json({ id: await book(me.id, String(b.invite_id), String(b.type), Number(b.start), String(b.note ?? '').trim().slice(0, 1000)) })
     case 'cancel': await cancel(me, String(b.call_id)); return json({ ok: true })
   }

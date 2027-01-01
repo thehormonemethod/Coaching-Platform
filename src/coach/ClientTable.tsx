@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Profile } from '../lib/types'
 import { ago, nice } from '../lib/dates'
 import { fmtChange } from '../lib/data'
-import { Avatar, Empty } from '../components/ui'
+import ClientAppView from './ClientAppView'
+import { Avatar, Empty, Icon } from '../components/ui'
 import { TAG_COLOURS } from '../lib/defaults'
 
 interface Props {
@@ -27,13 +29,14 @@ export function clientState(c: Profile, l?: { submitted_at: string; reviewed_at:
 const cadence = (c: Profile) => (c.checkin_every > 1 ? `Every ${c.checkin_every} weeks` : 'Weekly')
 
 export default function ClientTable({ clients, last, weights, protos = {} }: Props) {
+  const [viewing, setViewing] = useState<Profile | null>(null)
   if (!clients.length) return <Empty>No clients here. Press “Add client” to invite your first one.</Empty>
   return (
     <div className="ctable" role="table" aria-label="Clients">
-      <div className="ctable-row ctable-head" role="row">
+      <div className="ctable-line ctable-head"><div className="ctable-row" role="row">
         <span role="columnheader">Client</span><span role="columnheader">Status</span><span role="columnheader">Last check-in</span>
         <span role="columnheader">Weight</span><span role="columnheader">Protocol ends</span><span role="columnheader">Coaching ends</span>
-      </div>
+      </div><span className="ctable-eye" aria-hidden="true">App</span></div>
       {clients.map((c) => {
         const w = weights[c.id]
         const l = last[c.id]
@@ -44,7 +47,8 @@ export default function ClientTable({ clients, last, weights, protos = {} }: Pro
         const late = days == null || days > every + 1
         const drop = w ? w.last - w.first : 0
         return (
-          <Link key={c.id} to={`/clients/${c.id}`} className="ctable-row" role="row">
+          <div key={c.id} className="ctable-line">
+          <Link to={`/clients/${c.id}`} className="ctable-row" role="row">
             <span className="ctable-client" role="cell">
               <Avatar name={c.full_name} path={c.avatar_path} />
               <span style={{ minWidth: 0 }}>
@@ -64,8 +68,11 @@ export default function ClientTable({ clients, last, weights, protos = {} }: Pro
             <span role="cell" className="ctable-date">{protos[c.id]?.ends_on ? nice(protos[c.id]!.ends_on) : <span className="ctable-sub">Not set</span>}</span>
             <span role="cell" className="ctable-date">{c.end_date ? nice(c.end_date) : <span className="ctable-sub">Not set</span>}</span>
           </Link>
+          <span className="ctable-eye">{c.status !== 'archived' && <button className="iconbtn" aria-label={`See ${c.full_name || c.email}'s app`} title="See their app" onClick={() => setViewing(c)}><Icon name="eye" /></button>}</span>
+          </div>
         )
       })}
+      {viewing && <ClientAppView client={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }

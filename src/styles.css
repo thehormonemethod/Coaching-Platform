@@ -113,9 +113,11 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 .card:not([style*='padding: 0']) > .ctable { margin: 0 -24px -22px; }
 .ctable-client .ctable-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctable-row { display: grid; grid-template-columns: minmax(240px, 2.4fr) 140px minmax(130px, 1fr) minmax(120px, 1fr) 120px 120px; align-items: center; gap: 16px; min-width: 900px; padding: 12px 18px; border-top: 1px solid #F0ECE8; color: inherit; text-decoration: none; }
+.ctable-line { display: flex; align-items: center; min-width: 964px; border-top: 1px solid #F0ECE8; } .ctable-line > .ctable-row { flex: 1; border-top: 0; }
+.ctable-eye { flex: 0 0 64px; text-align: center; } .ctable-eye .iconbtn { color: var(--berry); }
 .ctable-row:hover { background: var(--paper); }
 .ctable-head { border-top: 0; padding-top: 12px; padding-bottom: 10px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.ctable-head:hover { background: none; }
+.ctable-head .ctable-row { padding-top: 0; padding-bottom: 0; } .ctable-head .ctable-row:hover { background: none; }
 .ctable-client { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ctable-client .avatar { width: 38px; height: 38px; font-size: 14px; }
 .ctable-name { display: block; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -514,3 +516,13 @@ button.cal-row { cursor: pointer; }
 .call-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .call-times button { min-height: 46px; border-radius: 12px; background: #fff; border-color: var(--line); }
 .call-days button[aria-pressed=true], .call-times button[aria-pressed=true] { background: var(--berry); border-color: var(--berry); color: #fff; }
+
+/* "View their app": a phone over a blurred page, showing the client's own app */
+.appview { position: fixed; inset: 0; z-index: 60; background: rgba(26, 34, 50, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.appview-in { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; }
+.appview-bar { display: flex; align-items: center; gap: 12px; max-width: 100%; background: var(--plum); color: #fff; border-radius: 99px; padding: 3px 3px 3px 20px; }
+.appview-bar b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .appview-bar span { font-size: 13px; color: #E2D8DE; white-space: nowrap; }
+.appview-bar button { width: 44px; height: 44px; flex: none; border: 0; border-radius: 99px; background: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; } .appview-bar button:hover { background: rgba(255, 255, 255, .14); }
+.appview-phone { box-sizing: content-box; width: min(390px, calc(100vw - 40px)); height: min(844px, calc(100dvh - 104px)); border: 8px solid #1A2232; border-radius: 44px; background: var(--blush); }
+html.viewing-as { scrollbar-width: none; } html.viewing-as::-webkit-scrollbar { display: none; }
+.viewonly-toast { position: fixed; left: 20px; right: 20px; bottom: 92px; z-index: 40; background: var(--plum); color: #fff; border-radius: 16px; padding: 12px 16px; font-size: 14px; text-align: center; }

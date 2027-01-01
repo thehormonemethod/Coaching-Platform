@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isInstalled, isIos } from '../lib/push'
+import { viewAs } from '../lib/viewAs'
 
 // A friendly first-time guide to putting the app on the phone's Home Screen.
 // Shows on a phone browser until it's installed or she taps "Maybe later".
@@ -19,7 +20,7 @@ const DotsIcon = () => (
 
 export default function InstallGuide({ force = false, onClose }: { force?: boolean; onClose?: () => void }) {
   const phone = /iphone|ipad|ipod|android/i.test(navigator.userAgent)
-  const [show, setShow] = useState(() => force || (phone && !isInstalled() && !localStorage.getItem(KEY)))
+  const [show, setShow] = useState(() => force || (phone && !viewAs && !isInstalled() && !localStorage.getItem(KEY)))
   const [step, setStep] = useState(0)
   const [prompt, setPrompt] = useState<InstallEvent | null>(null)
   useEffect(() => {

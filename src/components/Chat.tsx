@@ -7,6 +7,7 @@ import type { Message } from '../lib/types'
 import { time } from '../lib/dates'
 import { VoiceRecorder } from '../lib/recorder'
 import { Icon } from './ui'
+import { viewAs } from '../lib/viewAs'
 import { CallInviteCard, useCallInvites } from './CallInviteCard'
 
 const EMOJI = ['🤎', '😂', '🙌', '🔥', '😍']
@@ -53,7 +54,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   }, [clientId])
 
   useEffect(() => {
-    if (msgs.some((m) => m.sender_id !== meId && !m.read_at)) supabase.from('messages').update({ read_at: new Date().toISOString() }).eq('client_id', clientId).neq('sender_id', meId).is('read_at', null).then(() => { if (isCoach) unreadChanged() })
+    if (!viewAs && msgs.some((m) => m.sender_id !== meId && !m.read_at)) supabase.from('messages').update({ read_at: new Date().toISOString() }).eq('client_id', clientId).neq('sender_id', meId).is('read_at', null).then(() => { if (isCoach) unreadChanged() })
   }, [msgs.length, meId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Go to the newest message when one arrives, but not when older ones load above.
