@@ -69,7 +69,7 @@ export interface Protocol {
 }
 export interface ProtocolTemplate { id: string; coach_id: string; name: string; length_label: string | null; blocks: import('./protocol').PBlock[]; created_at: string }
 export interface Supplement { id: string; coach_id: string; name: string; times: string; how: string | null; link: string | null }
-export interface Message { id: string; client_id: string; sender_id: string; body: string; attachment_path: string | null; kind: 'text' | 'voice' | 'file'; reactions: Record<string, string>; created_at: string; read_at: string | null }
+export interface Message { id: string; client_id: string; sender_id: string; body: string; attachment_path: string | null; kind: 'text' | 'voice' | 'file'; reactions: Record<string, string>; created_at: string; read_at: string | null; reply_to?: string | null }
 export interface Task { id: string; coach_id: string; client_id: string | null; title: string; notes: string | null; due_date: string | null; done_at: string | null; created_at: string }
 export interface Note { id: string; client_id: string; body: string; pinned: boolean; created_at: string }
 

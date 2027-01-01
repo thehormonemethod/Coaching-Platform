@@ -231,9 +231,11 @@ create table public.messages (
   kind text not null default 'text' check (kind in ('text', 'voice', 'file')),
   reactions jsonb not null default '{}', -- { "<user id>": "🤎" }
   created_at timestamptz not null default now(),
-  read_at timestamptz
+  read_at timestamptz,
+  reply_to uuid references public.messages(id) on delete set null -- the message this one answers
 );
 create index on public.messages (client_id, created_at);
+create index messages_reply_to on public.messages (reply_to) where reply_to is not null;
 alter table public.messages enable row level security;
 create policy "see" on public.messages for select using (public.can_see(client_id));
 create policy "send" on public.messages for insert with check (sender_id = auth.uid() and public.can_see(client_id));
@@ -242,10 +244,25 @@ create or replace function public.only_read_at() returns trigger language plpgsq
 begin
   new.body := old.body; new.sender_id := old.sender_id; new.client_id := old.client_id;
   new.attachment_path := old.attachment_path; new.created_at := old.created_at; new.kind := old.kind;
+  if new.reply_to is not null then new.reply_to := old.reply_to; end if;
   if old.sender_id = auth.uid() then new.read_at := old.read_at; end if;
   return new;
 end $$;
 create trigger only_read_at before update on public.messages for each row execute function public.only_read_at();
+
+-- The coach's own "come back to this" mark, one per client. Kept apart from messages so clients never see it.
+create table public.unread_marks (
+  client_id uuid primary key references public.profiles(id) on delete cascade,
+  coach_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  message_id uuid not null references public.messages(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.unread_marks enable row level security;
+create policy "coach only" on public.unread_marks for all
+  using (coach_id = auth.uid()) with check (coach_id = auth.uid() and public.coaches(client_id));
+revoke all on public.unread_marks from anon, authenticated;
+grant select, insert, update, delete on public.unread_marks to authenticated;
+grant all on public.unread_marks to service_role;
 
 -- ---------------------------------------------------------------- phone notifications
 create table public.push_subscriptions (

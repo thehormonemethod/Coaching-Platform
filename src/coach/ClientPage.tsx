@@ -479,7 +479,7 @@ function ProtocolRow({ p, current }: { p: Protocol; current?: boolean }) {
 
 function Messages({ c }: { c: Profile }) {
   const { profile } = useAuth()
-  return <div className="card" style={{ maxWidth: 820 }}><h2 style={{ marginBottom: 16 }}>Messages with {c.full_name.split(' ')[0]}</h2><Chat clientId={c.id} meId={profile!.id} /></div>
+  return <div className="card" style={{ maxWidth: 820 }}><h2 style={{ marginBottom: 16 }}>Messages with {c.full_name.split(' ')[0]}</h2><Chat clientId={c.id} meId={profile!.id} placeholder={`Message ${c.full_name.split(' ')[0]}`} /></div>
 }
 
 export function Progress({ c }: { c: Profile }) {

@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { getClients, lastCheckins, useLoad } from '../lib/data'
 import type { Answer, Checkin, Message, Profile, Question } from '../lib/types'
 import { ago, isoDay, nice } from '../lib/dates'
+import { clearUnread, unreadMarks } from '../lib/unread'
 import { missedSince } from '../lib/schedule'
 import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import Chat, { type ChatEvent } from '../components/Chat'
@@ -27,13 +28,14 @@ export default function Inbox() {
   const [, setParams] = useSearchParams()
   const { profile } = useAuth()
   const me = profile!.id
-  const { data } = useLoad(async () => {
+  const { data, reload } = useLoad(async () => {
     const today = isoDay()
-    const [clients, last, { data: msgs }, { data: pending }, { data: tasks }] = await Promise.all([
+    const [clients, last, { data: msgs }, { data: pending }, { data: tasks }, marks] = await Promise.all([
       getClients(), lastCheckins(),
       supabase.from('messages').select('client_id, sender_id, body, created_at, read_at').order('created_at', { ascending: false }).limit(3000),
       supabase.from('checkins').select('id, client_id, submitted_at').eq('kind', 'checkin').is('reviewed_at', null),
       supabase.from('tasks').select('client_id, due_date').is('done_at', null).lt('due_date', today),
+      unreadMarks(),
     ])
     const lastMsg: Record<string, Message> = {}; const unread: Record<string, number> = {}; const bodies: Record<string, string> = {}
     for (const m of (msgs ?? []) as Message[]) {
@@ -41,6 +43,7 @@ export default function Inbox() {
       if (!m.read_at && m.sender_id !== me) unread[m.client_id] = (unread[m.client_id] ?? 0) + 1
       bodies[m.client_id] = (bodies[m.client_id] ?? '') + ' ' + (m.body ?? '').toLowerCase()
     }
+    for (const cid of Object.keys(marks)) unread[cid] = unread[cid] || 1
     const newCheckin: Record<string, string> = {}
     for (const c of (pending ?? []) as Checkin[]) newCheckin[c.client_id] = c.submitted_at
     const overdue: Record<string, number> = {}
@@ -53,6 +56,7 @@ export default function Inbox() {
     }
     return { clients: clients.filter((c) => c.status !== 'archived'), lastMsg, unread, bodies, newCheckin, overdue, missed }
   }, [id])
+  useEffect(() => { window.addEventListener('unread-changed', reload); return () => window.removeEventListener('unread-changed', reload) }, [reload])
 
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -128,7 +132,7 @@ export default function Inbox() {
           {list.map((c) => {
             const lm = data.lastMsg[c.id]
             return (
-              <Link key={c.id} to={`/messages/${c.id}`} className={'item' + (c.id === id ? ' sel' : '')}>
+              <Link key={c.id} to={`/messages/${c.id}`} onClick={() => { if (c.id === id) clearUnread(c.id).catch(() => {}) }} className={'item' + (c.id === id ? ' sel' : '')}>
                 <Avatar name={c.full_name} path={c.avatar_path} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className="between" style={{ gap: 6 }}><b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.full_name}</b><span className="small muted" style={{ flex: 'none' }}>{activity(c) ? ago(activity(c)) : ''}</span></span>

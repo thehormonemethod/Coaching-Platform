@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { DEFAULT_QUESTIONS } from '../lib/defaults'
+import { unreadMarks } from '../lib/unread'
 import { Icon } from '../components/ui'
 import { GROUP_COLOURS, type Group } from '../components/GroupView'
 import { NewGroup } from './Groups'
@@ -28,9 +29,10 @@ export default function CoachLayout() {
     const load = () => Promise.all([
       supabase.from('checkins').select('id', { count: 'exact', head: true }).eq('kind', 'checkin').is('reviewed_at', null),
       supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null).neq('sender_id', profile.id),
-    ]).then(([a, b]) => setCounts({ review: a.count ?? 0, unread: b.count ?? 0 }))
-    load(); window.addEventListener('reviews-changed', load)
-    return () => window.removeEventListener('reviews-changed', load)
+      unreadMarks(),
+    ]).then(([a, b, m]) => setCounts({ review: a.count ?? 0, unread: (b.count ?? 0) + Object.keys(m).length }))
+    load(); window.addEventListener('reviews-changed', load); window.addEventListener('unread-changed', load)
+    return () => { window.removeEventListener('reviews-changed', load); window.removeEventListener('unread-changed', load) }
   }, [profile, loc.pathname])
 
   // Make sure there is always a check-in form to start from
