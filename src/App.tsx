@@ -19,6 +19,7 @@ import Nutrition from './coach/Nutrition'
 import GroupPage from './coach/Groups'
 import ResourcesPage from './coach/ResourcesPage'
 import CoachSettings from './coach/CoachSettings'
+import ConnectClaude from './coach/ConnectClaude'
 import ClientLayout from './client/ClientLayout'
 import CyclePage from './client/CyclePage'
 import Home from './client/Home'
@@ -49,6 +50,7 @@ function Gate() {
   }
   if (profile.role === 'coach') return (
     <Routes>
+      <Route path="connect-claude" element={<ConnectClaude />} />
       <Route path="protocol/:id" element={<ProtocolPrint />} />
       <Route element={<CoachLayout />}>
         <Route index element={<CoachHome />} />

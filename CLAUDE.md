@@ -27,6 +27,9 @@ New variables only take effect after the next deploy. Each variable needs scope 
 ## Call booking
 Invite only: clients never see a booking button unless Sammie sends an invite (Calendar page). `src/lib/booking.ts` works out free times for app and server; event details from Google only ever go to Sammie. If Google can't be read, no times are offered.
 
+## Claude connector (look only)
+Claude reads check-ins through a custom connector at <site>/mcp (`netlify/functions/mcp.mts`). Sammie approves it at /connect-claude and disconnects it in Settings. It only works once migration 020 has been run. Keep it look only unless Sammie asks: `netlify/lib/checkins.mts` uses the server key, which skips the database's rules, so every lookup must start from the coach's own clients. A connection made on a test link works only on that link, and test links use real client data. "Accountability" means a form with that word in its name, or an extra check-in after the main one for that period.
+
 ## Test links can lag one push behind
 Netlify sometimes builds a PR's deploy preview from GitHub's merge ref before it has caught up, so the test link serves the previous commit even though the status says success. After a push, check the deployed /index.html asset names against a local build; if stale, the next real push fixes it.
 
