@@ -3,13 +3,19 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
 import Chat from '../components/Chat'
+import { viewAs } from '../lib/viewAs'
 import { GroupView, type Group } from '../components/GroupView'
 
 export default function ChatPage() {
   const { profile } = useAuth()
   const { data: groups } = useLoad(async () => {
     const { data } = await supabase.from('groups').select('*').eq('archived', false).order('created_at')
-    return (data ?? []) as Group[]
+    const all = (data ?? []) as Group[]
+    if (!viewAs) return all
+    // The coach can read all her groups; a client only sees the ones she's been added to.
+    const { data: mine } = await supabase.from('group_members').select('group_id').eq('client_id', viewAs)
+    const ids = new Set((mine ?? []).map((r) => r.group_id as string))
+    return all.filter((x) => x.kind !== 'group' || ids.has(x.id))
   })
   const [sel, setSel] = useState('')
   const g = groups?.find((x) => x.id === sel)

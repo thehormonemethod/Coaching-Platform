@@ -5,6 +5,7 @@ import { metricSummary, useLoad } from '../lib/data'
 import { ProgressChart } from '../components/ProgressChart'
 import { enablePush, isInstalled, pushEnabled } from '../lib/push'
 import InstallGuide from './InstallGuide'
+import { viewAs } from '../lib/viewAs'
 import { Avatar } from '../components/ui'
 
 export default function Me() {
@@ -37,7 +38,7 @@ export default function Me() {
 
       <div className="card tight stack">
         <h2>Reminders</h2>
-        {push ? <div className="notice">Notifications are on 🤍</div> : <>
+        {viewAs ? <p className="small muted" style={{ margin: 0 }}>Whether reminders are on only shows on her own phone.</p> : push ? <div className="notice">Notifications are on 🤍</div> : <>
           <p className="small" style={{ margin: 0 }}>Get a nudge when your check-in is due and when Sammie messages you.</p>
           {!isInstalled() && <><div className="notice small">Pop the app on your Home Screen first, then open it from there and turn these on.</div><button className="btn ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setGuide(true)}>Show me how</button></>}
           {guide && <InstallGuide force onClose={() => setGuide(false)} />}

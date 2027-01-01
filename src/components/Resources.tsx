@@ -2,6 +2,7 @@ import VoicePlayer from './VoicePlayer'
 import { useState } from 'react'
 import { signedUrl, supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { forTags } from '../lib/viewAs'
 import { useLoad } from '../lib/data'
 import { CLIENT_TAGS } from '../lib/defaults'
 import { youtubeId } from '../lib/workouts'
@@ -108,7 +109,8 @@ export function ResourceEditor({ r, onClose }: { r: Partial<Resource>; onClose: 
 
 /** Client: the Learn section, in swipe-along rows by category. */
 export function LearnRows() {
-  const { data } = useLoad(loadResources)
+  const { profile } = useAuth()
+  const { data } = useLoad(async () => forTags(await loadResources(), profile?.tags ?? []))
   const [open, setOpen] = useState<Resource | null>(null)
   if (!data) return <Loading />
   if (!data.length) return <div className="card tight"><Empty>Sammie's videos and guides will show up here.</Empty></div>

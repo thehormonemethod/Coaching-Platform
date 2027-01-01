@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { supabase } from './lib/supabase'
+import { viewAsBase } from './lib/viewAs'
 import { Loading } from './components/ui'
 import Login from './pages/Login'
 import CoachLayout from './coach/CoachLayout'
@@ -37,6 +38,7 @@ import ProtocolPrint from './pages/ProtocolPrint'
 function Gate() {
   const { session, profile, loading } = useAuth()
   if (loading) return <div className="center-page"><Loading /></div>
+  if (viewAsBase && !profile) return <div className="center-page"><p className="muted" style={{ textAlign: 'center' }}>We couldn't open this app. Close it and try again.</p></div>
   if (!session) return <Login />
   if (session.user.user_metadata?.needs_password) return <SetPassword />
   if (!profile) return <div className="center-page"><div className="card stack" style={{ maxWidth: 420 }}><h2>We couldn't find your account</h2><button className="btn" onClick={() => supabase.auth.signOut()}>Log out</button></div></div>
@@ -89,5 +91,5 @@ function Gate() {
 }
 
 export default function App() {
-  return <AuthProvider><BrowserRouter><Gate /></BrowserRouter></AuthProvider>
+  return <AuthProvider><BrowserRouter basename={viewAsBase}><Gate /></BrowserRouter></AuthProvider>
 }

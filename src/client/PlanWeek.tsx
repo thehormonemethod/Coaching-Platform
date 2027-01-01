@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { forTags, viewAs } from '../lib/viewAs'
 import { useLoad } from '../lib/data'
 import { addDays, isoDay, nice } from '../lib/dates'
 import { MACROS, PLAN_MEALS, recipeMacros, targetsFor, total, type PlanItem, type Recipe } from '../lib/food'
@@ -23,9 +24,10 @@ export default function PlanWeek() {
       supabase.from('recipes').select('*').order('title'),
       supabase.from('workout_days').select('on_date').eq('client_id', p!.id).gte('on_date', days[0]).lte('on_date', days[6]),
     ])
+    const books = viewAs && new Set(forTags(((await supabase.from('recipe_books').select('id, audience_tag')).data ?? []) as { id: string; audience_tag: string | null }[], p!.tags).map((b) => b.id))
     return {
       items: (items.data ?? []) as PlanItem[],
-      recipes: (recipes.data ?? []) as Recipe[],
+      recipes: ((recipes.data ?? []) as Recipe[]).filter((r) => !books || books.has(r.book_id)),
       training: new Set(((training.data ?? []) as { on_date: string }[]).map((x) => x.on_date)),
     }
   }, [days[0]])

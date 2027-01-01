@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import ProtocolViewer from '../components/ProtocolViewer'
 import { hasContent } from '../components/ProtocolDoc'
 import { useAuth } from '../lib/auth'
+import { viewAs } from '../lib/viewAs'
 import { useLoad } from '../lib/data'
 import type { Protocol } from '../lib/types'
 import { isoDay, nice } from '../lib/dates'
@@ -100,7 +101,7 @@ function BuiltProtocol({ p, phase, clientId, onPdf }: { p: Protocol; phase: numb
           <div className="between"><h2>Today</h2>{total > 0 && <span className="small muted">{done} of {total} done</span>}</div>
           {targets.length > 1 && <>
             <div className="small muted">What kind of day is it?</div>
-            <div className="proto-days">{targets.map((t, i) => <button key={i} className={dayType === i ? 'on' : ''} onClick={() => { setDayType(i); localStorage.setItem(dayKey, String(i)) }}>{(t.t || `Day ${i + 1}`).split('·')[0].trim()}</button>)}</div>
+            <div className="proto-days">{targets.map((t, i) => <button key={i} className={dayType === i ? 'on' : ''} onClick={() => { setDayType(i); if (!viewAs) localStorage.setItem(dayKey, String(i)) }}>{(t.t || `Day ${i + 1}`).split('·')[0].trim()}</button>)}</div>
           </>}
           {targets.length > 0 && <div className="small">{targets[Math.min(dayType, targets.length - 1)].v}</div>}
           {groups.map((g) => (

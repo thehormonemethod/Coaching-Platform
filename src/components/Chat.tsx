@@ -5,6 +5,7 @@ import type { Message } from '../lib/types'
 import { time } from '../lib/dates'
 import { VoiceRecorder } from '../lib/recorder'
 import { Icon } from './ui'
+import { viewAs } from '../lib/viewAs'
 
 const EMOJI = ['🤎', '😂', '🙌', '🔥', '😍']
 
@@ -38,7 +39,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
     const unread = msgs.filter((m) => m.sender_id !== meId && !m.read_at).map((m) => m.id)
-    if (unread.length) supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread).then(() => {})
+    if (unread.length && !viewAs) supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread).then(() => {})
   }, [msgs.length, events.length, meId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

@@ -40,7 +40,7 @@ export function FoodAdd({ clientId, day, meal: startMeal, recent, onClose, onAdd
           const p = await lookupBarcode(code).catch(() => null)
           if (p) { setProduct(p); return }
           // Not in the database: use what they typed in last time for this barcode
-          const { data: mine } = await supabase.from('food_logs').select('*').eq('barcode', code).order('created_at', { ascending: false }).limit(1)
+          const { data: mine } = await supabase.from('food_logs').select('*').eq('client_id', clientId).eq('barcode', code).order('created_at', { ascending: false }).limit(1)
           const own = (mine ?? [])[0] as FoodLog | undefined
           if (own) save({ name: own.name, brand: own.brand, barcode: code, amount: own.amount, kcal: own.kcal, protein: own.protein, carbs: own.carbs, fat: own.fat, fibre: own.fibre })
           else { setMissing(code); setMode('manual') }

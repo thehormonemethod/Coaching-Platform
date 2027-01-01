@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { Profile } from './types'
+import { viewAs } from './viewAs'
 
 interface AuthState { session: Session | null; profile: Profile | null; loading: boolean; refresh: () => Promise<void> }
 const Ctx = createContext<AuthState>({ session: null, profile: null, loading: true, refresh: async () => {} })
@@ -16,9 +17,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function load(s: Session | null) {
     if (!s) { setSession(null); setProfile(null); setLoading(false); return }
     // Keep the loading screen up until the profile is in, so "can't find your account" never flashes
-    if (!profileRef.current || profileRef.current.id !== s.user.id) setLoading(true)
+    if (!profileRef.current || profileRef.current.id !== (viewAs ?? s.user.id)) setLoading(true)
     let { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
     if (!data) { await new Promise((r) => setTimeout(r, 800)); ({ data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()) }
+    if (viewAs) {
+      // Only a coach can look, and the database only hands over her own clients.
+      data = data?.role === 'coach' ? (await supabase.from('profiles').select('*').eq('id', viewAs).eq('role', 'client').maybeSingle()).data : null
+      setSession(s); setProfile(data as Profile | null); setLoading(false)
+      return
+    }
     setSession(s)
     setProfile(data as Profile | null)
     setLoading(false)

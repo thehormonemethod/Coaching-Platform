@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLoad } from '../lib/data'
 import type { Protocol } from '../lib/types'
+import { viewAs } from '../lib/viewAs'
 import ProtocolDoc from '../components/ProtocolDoc'
 import { Loading } from '../components/ui'
 
@@ -16,7 +17,7 @@ export default function ProtocolPrint() {
     const proto = p as Protocol
     const [{ data: who }, { data: all }] = await Promise.all([
       supabase.from('profiles').select('full_name').eq('id', proto.client_id).maybeSingle(),
-      supabase.from('protocols').select('id').eq('client_id', proto.client_id).order('created_at', { ascending: true }),
+      supabase.from('protocols').select('id').eq('client_id', proto.client_id).in('status', viewAs ? ['live'] : ['live', 'draft']).order('created_at', { ascending: true }),
     ])
     return { p: proto as Protocol | null, name: (who?.full_name as string) ?? '', phase: ((all ?? []) as { id: string }[]).findIndex((x) => x.id === proto.id) + 1 }
   }, [id])
