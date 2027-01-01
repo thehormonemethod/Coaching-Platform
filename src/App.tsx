@@ -9,6 +9,7 @@ import Clients from './coach/Clients'
 import ClientPage from './coach/ClientPage'
 import CheckinsPage from './coach/CheckinsPage'
 import Inbox from './coach/Inbox'
+import CalendarPage from './coach/CalendarPage'
 import Tasks from './coach/Tasks'
 import Forms from './coach/Forms'
 import Workouts from './coach/Workouts'
@@ -24,6 +25,7 @@ import NotificationsPage from './client/NotificationsPage'
 import CheckinPage from './client/CheckinPage'
 import WeighinPage from './client/WeighinPage'
 import ProtocolsPage from './client/ProtocolsPage'
+import CallPage from './client/CallPage'
 import ChatPage from './client/ChatPage'
 import Me from './client/Me'
 import Train, { DoWorkout } from './client/Train'
@@ -52,6 +54,7 @@ function Gate() {
         <Route path="clients/:id/:tab?" element={<ClientPage />} />
         <Route path="checkins" element={<CheckinsPage />} />
         <Route path="messages/:id?" element={<Inbox />} />
+        <Route path="calendar" element={<CalendarPage />} />
         <Route path="tasks" element={<Tasks />} />
         <Route path="forms" element={<Forms />} />
         <Route path="workouts" element={<Workouts />} />
@@ -78,6 +81,7 @@ function Gate() {
         <Route path="weigh-in" element={<WeighinPage />} />
         <Route path="protocols" element={<ProtocolsPage />} />
         <Route path="chat" element={<ChatPage />} />
+        <Route path="call/:invite" element={<CallPage />} />
         <Route path="me" element={<Me />} />
         <Route path="intake/:id" element={<IntakePage />} />
         <Route path="cycle" element={<CyclePage />} />

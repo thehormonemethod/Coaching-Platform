@@ -67,6 +67,7 @@ export default function CoachLayout() {
         {link('/resources', 'play', 'Resources')}
         {link('/checkins', 'check', 'Check-ins', counts.review)}
         {link('/messages', 'chat', 'Messages', counts.unread)}
+        {link('/calendar', 'calendar', 'Calendar')}
         {link('/tasks', 'list', 'Tasks')}
         {link('/forms', 'form', 'Forms')}
         {link('/onboarding', 'bolt', 'Onboarding')}

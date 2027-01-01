@@ -5,6 +5,7 @@ import type { Message } from '../lib/types'
 import { time } from '../lib/dates'
 import { VoiceRecorder } from '../lib/recorder'
 import { Icon } from './ui'
+import { CallInviteCard, useCallInvites } from './CallInviteCard'
 
 const EMOJI = ['🤎', '😂', '🙌', '🔥', '😍']
 
@@ -20,6 +21,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   const [recording, setRecording] = useState(false)
   const [secs, setSecs] = useState(0)
   const rec = useRef<VoiceRecorder | null>(null)
+  const invites = useCallInvites(clientId, msgs.length)
   const end = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
@@ -97,6 +99,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexDirection: mine ? 'row-reverse' : 'row', maxWidth: '100%' }}>
                 <div className={`bubble ${mine ? 'me' : ''}`}>
                   {m.body}
+                  {invites[m.id] && <CallInviteCard state={invites[m.id]} mine={mine} />}
                   {m.attachment_path && <Attachment path={m.attachment_path} kind={m.kind} />}
                 </div>
                 <button className="iconbtn" style={{ width: 32, height: 32, color: 'var(--muted)' }} aria-label="React to this message" onClick={() => setPicker(picker === m.id ? null : m.id)}><Icon name="smile" size={18} /></button>
