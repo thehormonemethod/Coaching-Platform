@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { blocked, readOnlyFetch, viewAs, VIEW_ONLY } from './viewAs'
+import { blocked, isReadFn, readOnlyFetch, viewAs, VIEW_ONLY } from './viewAs'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -33,7 +33,7 @@ export async function upload(bucket: string, clientId: string, file: File) {
 
 /** Call one of our Netlify functions as the signed-in user. */
 export async function callFn<T = unknown>(name: string, body: unknown): Promise<T> {
-  if (viewAs && !(name === 'wearables' && (body as { action?: string })?.action === 'status')) { blocked(); throw new Error(VIEW_ONLY) }
+  if (viewAs && !isReadFn(name, body)) { blocked(); throw new Error(VIEW_ONLY) }
   const send = (token: string) => fetch(`/.netlify/functions/${name}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },

@@ -10,6 +10,7 @@ import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import { checkinStatus, weighinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
 import { IntakeCard } from './Intake'
+import { CallHomeCard } from './CallPage'
 import InstallGuide from './InstallGuide'
 import { Bell } from './NotificationsPage'
 import { CycleCard } from './CyclePage'
@@ -59,6 +60,7 @@ export default function Home() {
       </div>
       <InstallGuide />
       <IntakeCard />
+      <CallHomeCard />
 
       <div className="hero">
         {status.state === 'done' ? <>

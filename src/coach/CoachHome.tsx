@@ -10,8 +10,10 @@ import { ago, greeting, isoDay, nice, startOfTodayIso } from '../lib/dates'
 import { Empty, Loading } from '../components/ui'
 import ActivityFeed from './ActivityFeed'
 import { setReviewedQuietly } from '../lib/reviews'
+import { unreadMarks } from '../lib/unread'
 import ClientTable from './ClientTable'
 import NewClient from './NewClient'
+import UpcomingCalls from './UpcomingCalls'
 import TaskList from './TaskList'
 
 export default function CoachHome() {
@@ -21,14 +23,14 @@ export default function CoachHome() {
   const [ticked, setTicked] = useState<Checkin[]>([]) // reviewed just now, kept in the list so she can undo
   const [nudged, setNudged] = useState<string[]>([])
   const { data, reload } = useLoad(async () => {
-    const [clients, last, weights, pending, unread, tasks, protos] = await Promise.all([
+    const [clients, last, weights, pending, unread, tasks, protos, marks] = await Promise.all([
       getClients(), lastCheckins(), weightChanges(),
       supabase.from('checkins').select('id, client_id, submitted_at').eq('kind', 'checkin').is('reviewed_at', null).order('submitted_at'),
       supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null).neq('sender_id', profile!.id),
       supabase.from('tasks').select('*').or(`done_at.is.null,done_at.gte.${startOfTodayIso()}`).lte('due_date', isoDay()).order('due_date'),
-      currentProtocols(),
+      currentProtocols(), unreadMarks(),
     ])
-    return { clients, last, weights, pending: (pending.data ?? []) as Checkin[], unread: unread.count ?? 0, tasks: (tasks.data ?? []) as Task[], protos }
+    return { clients, last, weights, pending: (pending.data ?? []) as Checkin[], unread: (unread.count ?? 0) + Object.keys(marks).length, tasks: (tasks.data ?? []) as Task[], protos }
   })
 
   if (!data) return <Loading />
@@ -89,6 +91,7 @@ export default function CoachHome() {
       <ActivityFeed clients={byId} />
 
       <div className="masonry">
+        <UpcomingCalls clients={byId} />
         <div className="card">
           <h2 style={{ marginBottom: 8 }}>Check-ins to review</h2>
           {reviewRows.length === 0 ? <Empty>All caught up 🤎</Empty> : reviewRows.map((c) => (

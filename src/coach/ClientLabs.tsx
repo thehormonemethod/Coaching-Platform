@@ -3,7 +3,7 @@ import { supabase, signedUrl, upload } from '../lib/supabase'
 import { useLoad } from '../lib/data'
 import { isoDay } from '../lib/dates'
 import type { Profile } from '../lib/types'
-import { MARKERS, PANELS, fmt, markerDef, seriesOf, type LabNote, type LabResult, type LabTest } from '../lib/labs'
+import { DUTCH_PANELS, MARKERS, PANELS, STANDARD_PANELS, fmt, isDutchPanel, markerDef, type LabKind, seriesOf, type LabNote, type LabResult, type LabTest } from '../lib/labs'
 import { InRangeRing, MarkerCard, MarkerChart, longDate, shortDate, watchList } from '../components/Labs'
 import { Empty, Icon, Loading } from '../components/ui'
 
@@ -132,7 +132,16 @@ function TestList({ tests, results, onEdit, onChanged }: { tests: LabTest[]; res
 type Row = { marker: string; panel: string; unit: string; value: string; lo: string; hi: string }
 const toRow = (r: LabResult): Row => ({ marker: r.marker, panel: r.panel, unit: r.unit ?? '', value: String(r.value), lo: r.lo == null ? '' : String(r.lo), hi: r.hi == null ? '' : String(r.hi) })
 const blank = (): Row => ({ marker: '', panel: 'Other', unit: '', value: '', lo: '', hi: '' })
-const num = (s: string) => (s.trim() === '' || isNaN(Number(s)) ? null : Number(s))
+const s0 = (n: number | null) => (n == null ? '' : String(n))
+const defRow = (d: { name: string; panel: string; unit: string; lo: number | null; hi: number | null }): Row => ({ marker: d.name, panel: d.panel, unit: d.unit, value: '', lo: s0(d.lo), hi: s0(d.hi) })
+const short = (p: string) => p.replace('DUTCH · ', '')
+/** A number from a result box. "<DL" (below detection) counts as 0, and "<0.05" as 0.05. */
+const num = (raw: string) => {
+  const s = raw.trim().replace(',', '.')
+  if (/^<\s*dl$/i.test(s)) return 0
+  const t = s.replace(/^[<>]\s*/, '')
+  return t === '' || isNaN(Number(t)) ? null : Number(t)
+}
 
 function AddResults({ c, test, results, onClose, onSaved }: { c: Profile; test: LabTest | null; results: LabResult[]; onClose: () => void; onSaved: () => void }) {
   const [day, setDay] = useState(test?.tested_on ?? isoDay())
@@ -141,16 +150,24 @@ function AddResults({ c, test, results, onClose, onSaved }: { c: Profile; test: 
   const [shared, setShared] = useState(test?.shared ?? true)
   const [file, setFile] = useState<File | null>(null)
   const [rows, setRows] = useState<Row[]>(results.length ? results.map(toRow) : [blank(), blank(), blank()])
+  const [kind, setKind] = useState<LabKind>(results.some((r) => isDutchPanel(r.panel)) ? 'dutch' : 'standard')
+  const kindMarkers = MARKERS.filter((m) => isDutchPanel(m.panel) === (kind === 'dutch'))
+  function pickKind(k: LabKind) {
+    setKind(k)
+    // A fresh DUTCH test starts with every marker listed, ready to fill in.
+    if (k === 'dutch' && !rows.some((r) => r.marker.trim() || r.value.trim())) setRows(MARKERS.filter((m) => isDutchPanel(m.panel)).map(defRow))
+    if (k === 'standard' && !rows.some((r) => r.value.trim())) setRows([blank(), blank(), blank()])
+  }
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)))
   function pickMarker(i: number, name: string) {
     const d = markerDef(name)
-    set(i, d ? { marker: d.name, panel: d.panel, unit: d.unit, lo: String(d.lo), hi: String(d.hi) } : { marker: name })
+    set(i, d ? { ...defRow(d), value: rows[i].value } : { marker: name })
   }
   function addPanel(p: string) {
     const have = new Set(rows.map((r) => r.marker.toLowerCase()))
-    const add = MARKERS.filter((m) => m.panel === p && !have.has(m.name.toLowerCase())).map((d) => ({ marker: d.name, panel: d.panel, unit: d.unit, value: '', lo: String(d.lo), hi: String(d.hi) }))
+    const add = MARKERS.filter((m) => m.panel === p && !have.has(m.name.toLowerCase())).map(defRow)
     setRows((rs) => [...rs.filter((r) => r.marker || r.value), ...add])
   }
   async function save(e: React.FormEvent) {
@@ -189,14 +206,22 @@ function AddResults({ c, test, results, onClose, onSaved }: { c: Profile; test: 
             <b style={{ fontWeight: 600 }}>{file ? file.name : test?.pdf_path ? 'Replace the PDF' : 'Drop in the lab PDF'}</b>
             <div className="small muted">{file ? 'Ready to save' : 'Kept with these results so you can open the original any time'}</div>
           </label>
+          <div className="field">Type of test
+            <div className="chips" role="radiogroup" aria-label="Type of test">
+              <button type="button" role="radio" aria-checked={kind === 'standard'} className={`chip ${kind === 'standard' ? 'on' : ''}`} onClick={() => pickKind('standard')}>Standard labs (blood)</button>
+              <button type="button" role="radio" aria-checked={kind === 'dutch'} className={`chip ${kind === 'dutch' ? 'on' : ''}`} onClick={() => pickKind('dutch')}>DUTCH / dried urine</button>
+            </div>
+          </div>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <label className="field" style={{ flex: '1 1 160px' }}>Test date<input type="date" required value={day} onChange={(e) => setDay(e.target.value)} /></label>
-            <label className="field" style={{ flex: '2 1 220px' }}>Lab (optional)<input value={lab} onChange={(e) => setLab(e.target.value)} placeholder="e.g. Laverty, QML, Sonic" /></label>
+            <label className="field" style={{ flex: '2 1 220px' }}>Lab (optional)<input value={lab} onChange={(e) => setLab(e.target.value)} placeholder={kind === 'dutch' ? 'e.g. DUTCH Complete, EndoSTAT' : 'e.g. Laverty, QML, Sonic'} /></label>
           </div>
           <div>
-            <div className="between" style={{ flexWrap: 'wrap', gap: 8 }}><b style={{ fontWeight: 600 }}>Results</b><span className="row small" style={{ gap: 6, flexWrap: 'wrap' }}><span className="muted">Add a panel:</span>{PANELS.filter((p) => p !== 'Other').map((p) => <button type="button" key={p} className="chip" onClick={() => addPanel(p)}>{p}</button>)}</span></div>
-            <div className="small muted" style={{ marginTop: 4 }}>Pick a marker and the unit and usual range fill in. Change the range to match her report if it differs.</div>
-            <datalist id="lab-markers">{MARKERS.map((m) => <option key={m.name} value={m.name} />)}</datalist>
+            <div className="between" style={{ flexWrap: 'wrap', gap: 8 }}><b style={{ fontWeight: 600 }}>Results</b><span className="row small" style={{ gap: 6, flexWrap: 'wrap' }}><span className="muted">Add a panel:</span>{(kind === 'dutch' ? DUTCH_PANELS : STANDARD_PANELS).map((p) => <button type="button" key={p} className="chip" onClick={() => addPanel(p)}>{short(p)}</button>)}</span></div>
+            <div className="small muted" style={{ marginTop: 4 }}>{kind === 'dutch'
+              ? 'Every DUTCH marker is listed with its usual range. Fill in the ones on her report and leave the rest empty (empty rows are skipped). If a result says <DL (too low to measure), type <DL or 0.'
+              : 'Pick a marker and the unit and usual range fill in. Change the range to match her report if it differs.'}</div>
+            <datalist id="lab-markers">{kindMarkers.map((m) => <option key={m.name} value={m.name} />)}</datalist>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 8, fontSize: 14 }}>
                 <thead><tr className="small muted" style={{ textAlign: 'left' }}><th style={{ fontWeight: 600, padding: 4 }}>Marker</th><th style={{ fontWeight: 600, padding: 4 }}>Result</th><th style={{ fontWeight: 600, padding: 4 }}>Unit</th><th style={{ fontWeight: 600, padding: 4 }}>Low</th><th style={{ fontWeight: 600, padding: 4 }}>High</th><th /></tr></thead>
@@ -204,7 +229,7 @@ function AddResults({ c, test, results, onClose, onSaved }: { c: Profile; test: 
                   <tr key={i}>
                     <td style={{ padding: 4, minWidth: 170 }}><input list="lab-markers" aria-label="Marker" value={r.marker} onChange={(e) => pickMarker(i, e.target.value)} placeholder="Start typing…" /></td>
                     <td style={{ padding: 4, width: 90 }}><input inputMode="decimal" aria-label={`${r.marker || 'Marker'} result`} value={r.value} onChange={(e) => set(i, { value: e.target.value })} /></td>
-                    <td style={{ padding: 4, width: 90 }}><input aria-label="Unit" value={r.unit} onChange={(e) => set(i, { unit: e.target.value })} /></td>
+                    <td style={{ padding: 4, width: 104 }}><input aria-label="Unit" value={r.unit} onChange={(e) => set(i, { unit: e.target.value })} /></td>
                     <td style={{ padding: 4, width: 70 }}><input inputMode="decimal" aria-label="Usual low" value={r.lo} onChange={(e) => set(i, { lo: e.target.value })} /></td>
                     <td style={{ padding: 4, width: 70 }}><input inputMode="decimal" aria-label="Usual high" value={r.hi} onChange={(e) => set(i, { hi: e.target.value })} /></td>
                     <td style={{ padding: 4, width: 36 }}><button type="button" className="iconbtn" aria-label="Remove row" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Icon name="x" size={16} /></button></td>

@@ -3,9 +3,11 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { DEFAULT_QUESTIONS } from '../lib/defaults'
+import { unreadMarks } from '../lib/unread'
 import { Icon } from '../components/ui'
 import { GROUP_COLOURS, type Group } from '../components/GroupView'
 import { NewGroup } from './Groups'
+import { useCoachSwap } from '../components/AccountSwap'
 
 export default function CoachLayout() {
   const { profile } = useAuth()
@@ -14,6 +16,7 @@ export default function CoachLayout() {
   const [groups, setGroups] = useState<Group[]>([])
   const [newGroup, setNewGroup] = useState(false)
   const [menu, setMenu] = useState(false)
+  const swap = useCoachSwap()
   useEffect(() => { setMenu(false) }, [loc.pathname])
   useEffect(() => {
     const load = () => supabase.from('groups').select('*').eq('archived', false).order('created_at').then(({ data }) => setGroups((data ?? []) as Group[]))
@@ -26,9 +29,10 @@ export default function CoachLayout() {
     const load = () => Promise.all([
       supabase.from('checkins').select('id', { count: 'exact', head: true }).eq('kind', 'checkin').is('reviewed_at', null),
       supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null).neq('sender_id', profile.id),
-    ]).then(([a, b]) => setCounts({ review: a.count ?? 0, unread: b.count ?? 0 }))
-    load(); window.addEventListener('reviews-changed', load)
-    return () => window.removeEventListener('reviews-changed', load)
+      unreadMarks(),
+    ]).then(([a, b, m]) => setCounts({ review: a.count ?? 0, unread: (b.count ?? 0) + Object.keys(m).length }))
+    load(); window.addEventListener('reviews-changed', load); window.addEventListener('unread-changed', load)
+    return () => { window.removeEventListener('reviews-changed', load); window.removeEventListener('unread-changed', load) }
   }, [profile, loc.pathname])
 
   // Make sure there is always a check-in form to start from
@@ -51,15 +55,18 @@ export default function CoachLayout() {
     </NavLink>
   )
 
+  // On a phone the open menu would sit on top of the swap login box
+  const menuOpen = menu && !swap.dialog
   return (
-    <div className={'shell' + (menu ? ' menu-open' : '')}>
+    <div className={'shell' + (menuOpen ? ' menu-open' : '')}>
       <header className="coach-top">
         <div className="brand">Sammie <em className="accent">Coaching</em></div>
         <button className="btn ghost sm" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? 'Close' : 'Menu'}</button>
       </header>
-      {menu && <div className="coach-menu-back" onClick={() => setMenu(false)} />}
+      {menuOpen && <div className="coach-menu-back" onClick={() => setMenu(false)} />}
       <nav className="side" aria-label="Main">
         <div className="brand">Sammie <em className="accent">Coaching</em><div className="small muted" style={{ fontFamily: 'var(--sans)', marginTop: 4 }}>Coach portal</div></div>
+        {swap.button}
         {link('/', 'grid', 'Overview')}
         {link('/clients', 'users', 'Clients')}
         {link('/workouts', 'dumbbell', 'Workouts')}
@@ -67,6 +74,7 @@ export default function CoachLayout() {
         {link('/resources', 'play', 'Resources')}
         {link('/checkins', 'check', 'Check-ins', counts.review)}
         {link('/messages', 'chat', 'Messages', counts.unread)}
+        {link('/calendar', 'calendar', 'Calendar')}
         {link('/tasks', 'list', 'Tasks')}
         {link('/forms', 'form', 'Forms')}
         {link('/onboarding', 'bolt', 'Onboarding')}
@@ -80,6 +88,7 @@ export default function CoachLayout() {
         {groups.length === 0 && <button className="btn quiet sm" style={{ margin: '0 14px', alignSelf: 'flex-start' }} onClick={() => setNewGroup(true)}>+ New group</button>}
         {newGroup && <NewGroup onClose={() => setNewGroup(false)} />}
       </nav>
+      {swap.dialog}
       <main className="main"><Outlet /></main>
       <div className="tabbar coach-tabbar"><nav aria-label="Quick">
         {tab('/', 'grid', 'Overview')}

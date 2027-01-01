@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { clearSwap } from './swap'
 import type { Profile } from './types'
 import { viewAs } from './viewAs'
 
@@ -35,6 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => load(data.session))
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      // Logging out leaves nothing behind, including the other account from the swap button
+      if (event === 'SIGNED_OUT') clearSwap()
       // Run outside the auth callback: querying inside it can stall supabase-js
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') setTimeout(() => load(s), 0)
       else setSession(s)

@@ -20,11 +20,15 @@ Stages: 1 core (done), 2 workouts/meal plans/nutrition logging, 3 Stripe, onboar
 - RESEND_API_KEY (invite and welcome emails from sammie@thehormonemethod.com.au; optional EMAIL_FROM, REPLY_TO_EMAIL)
 - STRIPE_SECRET_KEY (sk_live_…, Stripe only shows it once), STRIPE_WEBHOOK_SECRET (whsec_…). Webhook destination: events from "Your account" (not Connected accounts), snapshot payload, URL <site>/.netlify/functions/stripe-webhook, events checkout.session.completed, invoice.payment_failed, customer.subscription.deleted. Zapier is also connected to her Stripe; leave it alone. If a webhook is missed, the Finish setup button on an invite checks Stripe and sets the client up.
 - OURA_CLIENT_ID / OURA_CLIENT_SECRET and WHOOP_CLIENT_ID / WHOOP_CLIENT_SECRET (wearables; redirect URI <site>/.netlify/functions/wearable-callback). A Connect button only shows once its pair is set.
+- GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (Sammie's Google Calendar for call booking; redirect URI <site>/.netlify/functions/google-callback, one per address including each test link). The Google app must be "In production", or Google signs out after 7 days.
 - HEALTH_SHORTCUT_URL (optional): the iCloud link to Sammie's "Send to Sammie" Apple Health Shortcut, which posts to <site>/.netlify/functions/wearable-push.
 New variables only take effect after the next deploy. Each variable needs scope Functions and a value for every deploy context (Production and Deploy Previews), or test links can't see it.
+
+## Call booking
+Invite only: clients never see a booking button unless Sammie sends an invite (Calendar page). `src/lib/booking.ts` works out free times for app and server; event details from Google only ever go to Sammie. If Google can't be read, no times are offered.
 
 ## Test links can lag one push behind
 Netlify sometimes builds a PR's deploy preview from GitHub's merge ref before it has caught up, so the test link serves the previous commit even though the status says success. After a push, check the deployed /index.html asset names against a local build; if stale, the next real push fixes it.
 
 ## "View their app" (the eye icon)
-The coach sees a client's app at `/view-as/<client id>` inside a phone frame, signed in as herself (`src/lib/viewAs.ts`). Every change is turned away in `readOnlyFetch`. Two things to keep in mind when adding to the client app: anything that saves by itself on load (like marking messages read) must check `viewAs` first, and any query that relies on the database to hide rows needs the same filter for `viewAs`, because the coach can read more than the client.
+The coach sees a client's app at `/view-as/<client id>` inside a phone frame, signed in as herself (`src/lib/viewAs.ts`). Every change is turned away in `readOnlyFetch`. Two things to keep in mind when adding to the client app: anything that saves by itself on load (like marking messages read) must check `viewAs` first, and any query that relies on the database to hide rows needs the same filter for `viewAs`, because the coach can read more than the client. A function of ours that only looks something up needs adding to `READ_FNS`, or a page that calls it on load will keep redrawing.

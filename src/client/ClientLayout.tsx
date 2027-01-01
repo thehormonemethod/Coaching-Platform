@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { Icon } from '../components/ui'
 import { onBlocked, viewAs, VIEW_ONLY } from '../lib/viewAs'
 import { markRead } from '../lib/notices'
+import { BackToCoach } from '../components/AccountSwap'
 
 export default function ClientLayout() {
   const { profile } = useAuth()
@@ -30,6 +31,7 @@ export default function ClientLayout() {
   )
   return (
     <div className="phone">
+      {!viewAs && <BackToCoach />}
       <main key={tries}><Outlet /></main>
       {told && <div className="viewonly-toast" role="status">{VIEW_ONLY}</div>}
       <div className="tabbar"><nav aria-label="Main">

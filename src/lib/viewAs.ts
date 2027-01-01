@@ -22,6 +22,10 @@ export function isRead(method: string, url: string) {
   return pathname.startsWith('/storage/v1/object/sign/') || (pathname === '/auth/v1/token' && searchParams.get('grant_type') === 'refresh_token')
 }
 
+/** Our own functions that only look something up, so the page shows what she sees. */
+const READ_FNS = ['wearables:status', 'calls:times']
+export const isReadFn = (name: string, body: unknown) => READ_FNS.includes(`${name}:${(body as { action?: string } | null)?.action}`)
+
 /** fetch that turns every change away before it reaches the database. */
 export const readOnlyFetch: typeof fetch = async (input, init) => {
   const req = input instanceof Request ? input : null
