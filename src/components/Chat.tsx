@@ -1,5 +1,5 @@
 import VoicePlayer from './VoicePlayer'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { callFn, supabase, upload, signedUrl } from '../lib/supabase'
 import { useLocation } from 'react-router-dom'
 import { START_KEY, clearUnread, markUnread, unreadChanged, unreadMarks } from '../lib/unread'
@@ -9,6 +9,9 @@ import { VoiceRecorder } from '../lib/recorder'
 import { Icon } from './ui'
 
 const EMOJI = ['🤎', '😂', '🙌', '🔥', '😍']
+
+const PAGE = 200 // newest messages loaded first; older ones load when asked for
+const merge = (a: Message[], b: Message[]) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort((x, y) => x.created_at.localeCompare(y.created_at))
 
 /** Something that happened, shown in the conversation by date: a check-in, weigh-in or finished workout. */
 export interface ChatEvent { id: string; at: string; node: ReactNode }
@@ -21,6 +24,12 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   const [picker, setPicker] = useState<string | null>(null)
   const [recording, setRecording] = useState(false)
   const [secs, setSecs] = useState(0)
+  const [more, setMore] = useState(false) // there are older messages not loaded yet
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [oldQuotes, setOldQuotes] = useState<Record<string, Message>>({}) // quoted messages older than the ones loaded
+  const scroller = useRef<HTMLDivElement>(null)
+  const hold = useRef<{ id: string; top: number } | null>(null)
+  const jumpTo = useRef<string | null>(null)
   const [replyTo, setReplyTo] = useState<Message | null>(null)
   const [marked, setMarked] = useState<string | null>(null)
   const isCoach = meId !== clientId
@@ -32,21 +41,57 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
 
   useEffect(() => {
     let live = true
-    supabase.from('messages').select('*').eq('client_id', clientId).order('created_at').limit(500)
-      .then(({ data }) => { if (live) setMsgs((data as Message[]) ?? []) })
-    const upsert = (m: Message) => setMsgs((all) => (all.some((x) => x.id === m.id) ? all.map((x) => (x.id === m.id ? m : x)) : [...all, m]))
+    supabase.from('messages').select('*').eq('client_id', clientId).order('created_at', { ascending: false }).limit(PAGE)
+      .then(({ data }) => { if (!live) return; const got = (data as Message[]) ?? []; setMsgs((all) => merge(got, all)); setMore(got.length === PAGE) })
     const ch = supabase.channel(`msgs-${clientId}-${Math.random()}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `client_id=eq.${clientId}` }, (p) => upsert(p.new as Message))
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `client_id=eq.${clientId}` }, (p) => upsert(p.new as Message))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `client_id=eq.${clientId}` }, (p) => setMsgs((all) => merge(all, [p.new as Message])))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `client_id=eq.${clientId}` }, (p) => { const m = p.new as Message; setMsgs((all) => all.map((x) => (x.id === m.id ? m : x))) })
       .subscribe()
     return () => { live = false; supabase.removeChannel(ch) }
   }, [clientId])
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' })
-    const unread = msgs.filter((m) => m.sender_id !== meId && !m.read_at).map((m) => m.id)
-    if (unread.length) supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unread).then(() => { if (isCoach) unreadChanged() })
-  }, [msgs.length, events.length, meId]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (msgs.some((m) => m.sender_id !== meId && !m.read_at)) supabase.from('messages').update({ read_at: new Date().toISOString() }).eq('client_id', clientId).neq('sender_id', meId).is('read_at', null).then(() => { if (isCoach) unreadChanged() })
+  }, [msgs.length, meId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Go to the newest message when one arrives, but not when older ones load above.
+  const newest = msgs[msgs.length - 1]?.id
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [newest, events.length])
+
+  /** Loads older messages: the next page, or everything back to one she tapped on. */
+  async function loadOlder(backTo?: Message) {
+    const first = msgs[0]
+    if (!first || loadingMore) return
+    setLoadingMore(true); setErr('')
+    let q = supabase.from('messages').select('*').eq('client_id', clientId).lte('created_at', first.created_at).order('created_at', { ascending: false })
+    q = backTo ? q.gte('created_at', backTo.created_at).limit(1000) : q.limit(PAGE + 1)
+    const { data, error } = await q
+    setLoadingMore(false)
+    if (error) { setErr("Earlier messages didn't load. Please try again."); return }
+    if (backTo) jumpTo.current = backTo.id
+    else hold.current = { id: first.id, top: document.getElementById(`msg-${first.id}`)?.getBoundingClientRect().top ?? 0 }
+    if (!backTo) setMore((data ?? []).length > PAGE)
+    setMsgs((all) => merge((data as Message[]) ?? [], all))
+  }
+  // Keep her place when older messages appear above, or go to the one she tapped.
+  useLayoutEffect(() => {
+    if (jumpTo.current) { document.getElementById(`msg-${jumpTo.current}`)?.scrollIntoView({ block: 'center' }); jumpTo.current = null }
+    const h = hold.current; if (!h) return
+    hold.current = null
+    const moved = (document.getElementById(`msg-${h.id}`)?.getBoundingClientRect().top ?? h.top) - h.top
+    if (compact) scroller.current?.scrollBy(0, moved); else window.scrollBy(0, moved)
+  }, [msgs]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A reply can quote a message older than the ones loaded, so fetch those to show in the quote.
+  const missing = msgs.filter((m) => m.reply_to && !oldQuotes[m.reply_to] && !msgs.some((x) => x.id === m.reply_to)).map((m) => m.reply_to as string).join(',')
+  useEffect(() => {
+    if (!missing) return
+    supabase.from('messages').select('*').in('id', [...new Set(missing.split(','))]).then(({ data }) => setOldQuotes((q) => ({ ...q, ...Object.fromEntries(((data ?? []) as Message[]).map((m) => [m.id, m])) })))
+  }, [missing])
+  function goTo(m: Message) {
+    const el = document.getElementById(`msg-${m.id}`)
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); else loadOlder(m)
+  }
 
   // Opening a chat clears her "mark as unread", but the app reloading on that chat doesn't.
   useEffect(() => {
@@ -81,7 +126,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
       const attachment_path = fields.attachment ? await upload('attachments', clientId, fields.attachment) : null
       const { data, error } = await supabase.from('messages').insert({ client_id: clientId, body: fields.body ?? '', attachment_path, kind: fields.kind ?? 'text', ...(replyTo ? { reply_to: replyTo.id } : {}) }).select().single()
       if (error) throw new Error(error.message)
-      setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data as Message]))
+      setMsgs((m) => merge(m, [data as Message]))
       setReplyTo(null)
       callFn('notify', { message_id: data.id }).catch(() => {})
       return true
@@ -114,19 +159,20 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
 
   return (
     <div className="stack" style={compact ? { height: '100%', flex: 1, minHeight: 0, gap: 0 } : undefined}>
-      <div className="chat" style={compact ? { flex: 1, minHeight: 0, overflowY: 'auto', padding: 16 } : undefined}>
+      <div ref={scroller} className="chat" style={compact ? { flex: 1, minHeight: 0, overflowY: 'auto', padding: 16 } : undefined}>
         {msgs.length === 0 && events.length === 0 && <div className="empty">No messages yet. Say hi 🤍</div>}
-        {[...msgs.map((m) => ({ at: m.created_at, m })), ...events.map((e) => ({ at: e.at, e }))].sort((a, b) => a.at.localeCompare(b.at)).map((it) => {
+        {more && <button type="button" className="btn ghost sm" style={{ alignSelf: 'center', overflowAnchor: 'none' }} disabled={loadingMore} onClick={() => loadOlder()}>{loadingMore ? 'Loading…' : 'Show earlier messages'}</button>}
+        {[...msgs.map((m) => ({ at: m.created_at, m })), ...events.filter((e) => !more || !msgs[0] || e.at >= msgs[0].created_at).map((e) => ({ at: e.at, e }))].sort((a, b) => a.at.localeCompare(b.at)).map((it) => {
           if ('e' in it) return <div key={'e' + it.e.id} className="chat-event">{it.e.node}</div>
           const m = it.m
           const mine = m.sender_id === meId
-          const quoted = m.reply_to ? msgs.find((x) => x.id === m.reply_to) : undefined
+          const quoted = m.reply_to ? msgs.find((x) => x.id === m.reply_to) ?? oldQuotes[m.reply_to] : undefined
           const rx = Object.values(m.reactions ?? {})
           return (
             <div key={m.id} id={`msg-${m.id}`} style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start', gap: 4 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexDirection: mine ? 'row-reverse' : 'row', maxWidth: '100%' }}>
                 <div className={`bubble ${mine ? 'me' : ''}`}>
-                  {quoted && <button type="button" className="quote" aria-label={`Go to the message this replies to: ${preview(quoted)}`} onClick={() => document.getElementById(`msg-${quoted.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}><b>{nameOf(quoted)}</b><span>{preview(quoted)}</span></button>}
+                  {quoted && <button type="button" className="quote" aria-label={`Go to the message this replies to: ${preview(quoted)}`} onClick={() => goTo(quoted)}><b>{nameOf(quoted)}</b><span>{preview(quoted)}</span></button>}
                   {m.body}
                   {m.attachment_path && <Attachment path={m.attachment_path} kind={m.kind} />}
                 </div>

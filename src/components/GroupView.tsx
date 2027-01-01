@@ -113,8 +113,8 @@ function usePosts(groupId: string, kind: 'feed' | 'chat') {
   const [posts, setPosts] = useState<Post[] | null>(null)
   useEffect(() => {
     let live = true
-    supabase.from('group_posts').select('*').eq('group_id', groupId).eq('kind', kind).order('created_at', { ascending: kind === 'chat' }).limit(200)
-      .then(({ data }) => live && setPosts((data ?? []) as Post[]))
+    supabase.from('group_posts').select('*').eq('group_id', groupId).eq('kind', kind).order('created_at', { ascending: false }).limit(200)
+      .then(({ data }) => { const got = (data ?? []) as Post[]; if (live) setPosts(kind === 'chat' ? got.reverse() : got) })
     const up = (p: Post) => p.kind === kind && setPosts((cur) => {
       const list = cur ?? []
       const has = list.some((x) => x.id === p.id)
