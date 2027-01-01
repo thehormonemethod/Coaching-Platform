@@ -111,6 +111,11 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--berry); }
 /* client phone shell */
 .phone { max-width: 560px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
 .phone main { flex: 1; padding: calc(24px + env(safe-area-inset-top)) 20px 110px; display: flex; flex-direction: column; gap: 16px; }
+.swap-btn { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 12px; padding: 0 14px; border-radius: 99px; border: 1.5px solid var(--pink); background: #fff; color: var(--plum); font: 600 15px var(--sans); cursor: pointer; white-space: nowrap; flex: none; }
+.swap-btn:hover { background: var(--petal); } .swap-btn:disabled { opacity: .6; cursor: default; }
+.swap-bar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(4px + env(safe-area-inset-top)) 6px 4px 20px; background: var(--plum); color: #fff; font-size: 14px; }
+.swap-bar button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; background: none; color: #fff; font: 600 14px var(--sans); cursor: pointer; white-space: nowrap; }
+.swap-bar ~ main { padding-top: 24px; }
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); display: flex; justify-content: center; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); z-index: 5; }
 .tabbar nav { display: flex; width: 100%; max-width: 560px; }
 .tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--muted); text-decoration: none; min-height: 52px; justify-content: center; }

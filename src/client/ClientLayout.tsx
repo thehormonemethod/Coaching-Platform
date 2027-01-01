@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Icon } from '../components/ui'
 import { markRead } from '../lib/notices'
+import { BackToCoach } from '../components/AccountSwap'
 
 export default function ClientLayout() {
   const { profile } = useAuth()
@@ -24,6 +25,7 @@ export default function ClientLayout() {
   )
   return (
     <div className="phone">
+      <BackToCoach />
       <main><Outlet /></main>
       <div className="tabbar"><nav aria-label="Main">
         {tab('/', 'home', 'Home')}
