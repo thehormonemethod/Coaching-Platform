@@ -7,6 +7,7 @@ import type { Message } from '../lib/types'
 import { time } from '../lib/dates'
 import { VoiceRecorder } from '../lib/recorder'
 import { Icon } from './ui'
+import { CallInviteCard, useCallInvites } from './CallInviteCard'
 
 const EMOJI = ['🤎', '😂', '🙌', '🔥', '😍']
 
@@ -36,6 +37,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
   const reopened = useLocation().key === START_KEY // the app restarted on this chat, she didn't choose to open it
   const box = useRef<HTMLTextAreaElement>(null)
   const rec = useRef<VoiceRecorder | null>(null)
+  const invites = useCallInvites(clientId, msgs.length)
   const end = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
@@ -174,6 +176,7 @@ export default function Chat({ clientId, meId, placeholder = 'Write a message', 
                 <div className={`bubble ${mine ? 'me' : ''}`}>
                   {quoted && <button type="button" className="quote" aria-label={`Go to the message this replies to: ${preview(quoted)}`} onClick={() => goTo(quoted)}><b>{nameOf(quoted)}</b><span>{preview(quoted)}</span></button>}
                   {m.body}
+                  {invites[m.id] && <CallInviteCard state={invites[m.id]} mine={mine} />}
                   {m.attachment_path && <Attachment path={m.attachment_path} kind={m.kind} />}
                 </div>
                 <button className="iconbtn" style={{ width: 32, height: 32, color: 'var(--muted)' }} aria-label="React to this message" onClick={() => setPicker(picker === m.id ? null : m.id)}><Icon name="smile" size={18} /></button>

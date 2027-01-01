@@ -13,6 +13,7 @@ import { setReviewedQuietly } from '../lib/reviews'
 import { unreadMarks } from '../lib/unread'
 import ClientTable from './ClientTable'
 import NewClient from './NewClient'
+import UpcomingCalls from './UpcomingCalls'
 import TaskList from './TaskList'
 
 export default function CoachHome() {
@@ -90,6 +91,7 @@ export default function CoachHome() {
       <ActivityFeed clients={byId} />
 
       <div className="masonry">
+        <UpcomingCalls clients={byId} />
         <div className="card">
           <h2 style={{ marginBottom: 8 }}>Check-ins to review</h2>
           {reviewRows.length === 0 ? <Empty>All caught up 🤎</Empty> : reviewRows.map((c) => (

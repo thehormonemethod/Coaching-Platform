@@ -24,6 +24,7 @@ export async function markRead(ids: string[]) {
 
 export function noticeIcon(url: string) {
   if (url.startsWith('/chat')) return 'chat'
+  if (url.startsWith('/call')) return 'calendar'
   if (url.startsWith('/train')) return 'dumbbell'
   if (url.startsWith('/protocols')) return 'doc'
   if (url.startsWith('/weigh-in')) return 'chart'
