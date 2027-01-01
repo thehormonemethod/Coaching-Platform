@@ -170,8 +170,8 @@ export default function CalendarPage() {
               {(g?.calendars ?? []).map((c) => <Tick key={c.id} on={c.on} colour={c.colour} name={c.name} sub="Google Calendar" n={inView.filter((e) => e.cal === c.id).length} disabled={busy} onClick={() => tick(c)} />)}
               {connected && <p className="cal-hint">Ticked calendars show here, and clients can't book over them.</p>}
               {g && !connected && (g.ready
-                ? <><p className="cal-hint">{g.reconnect ? 'Google has signed out. Connect again so clients can\'t book over your plans.' : 'Connect once so clients can\'t book over your plans.'}</p><button className="btn sm" disabled={busy} onClick={connect}>Connect Google</button></>
-                : <p className="cal-hint">Google Calendar isn't set up yet.</p>)}
+                ? <p className="cal-hint">{g.reconnect ? 'Google has signed out. Press Connect Google again so clients can\'t book over your plans.' : 'Press Connect Google once, so clients can\'t book over your plans.'}</p>
+                : <p className="cal-hint">Google isn't set up here yet. Once its two keys are in Netlify and the site has been redeployed, a Connect Google button shows at the top.</p>)}
               {gErr && <p className="cal-hint error">{gErr} <button className="linkbtn small" onClick={() => loadGoogle(day)}>Try again</button></p>}
             </div>
             <div>
@@ -193,6 +193,7 @@ export default function CalendarPage() {
               <div className="cal-right">
                 <div className="seg">{(['Day', 'Week', 'Month'] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); setSel('') }}>{m}</button>)}</div>
                 {connected && <GoogleMenu busy={busy} onDisconnect={disconnect} />}
+                {g && !connected && g.ready && <button className="btn sm" disabled={busy} onClick={connect}>Connect Google</button>}
               </div>
             </div>
             {mode === 'Month' ? (
