@@ -27,12 +27,13 @@ import ProtocolViewer from '../components/ProtocolViewer'
 import ProtocolBuilder from './ProtocolBuilder'
 import ClientAppView from './ClientAppView'
 import ClientLabs from './ClientLabs'
+import ClientAppraisal, { AppraisalOverview } from './ClientAppraisal'
 import WearableSummary from '../components/WearableSummary'
 import { focusOf, type PBlock } from '../lib/protocol'
 import { reviewedQuietly, setReviewedQuietly } from '../lib/reviews'
 import { currentFocus, FocusList, previousFocus, STATUS, type FollowStatus } from '../components/Focus'
 
-const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['workouts', 'Workouts'], ['nutrition', 'Nutrition'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['labs', 'Labs'], ['messages', 'Messages'], ['progress', 'Progress'], ['settings', 'Settings']]
+const TABS = [['', 'Overview'], ['checkins', 'Check-ins'], ['workouts', 'Workouts'], ['nutrition', 'Nutrition'], ['habits', 'Habits'], ['protocols', 'Protocols'], ['appraisal', 'Appraisal'], ['labs', 'Labs'], ['messages', 'Messages'], ['progress', 'Progress'], ['settings', 'Settings']]
 
 export default function ClientPage() {
   const { id, tab = '' } = useParams()
@@ -66,6 +67,7 @@ export default function ClientPage() {
       {tab === 'nutrition' && <ClientNutrition c={client} onSaved={reload} />}
       {tab === 'habits' && <Habits c={client} />}
       {tab === 'protocols' && <ProtocolBuilder c={client} />}
+      {tab === 'appraisal' && <ClientAppraisal c={client} onSaved={reload} />}
       {tab === 'labs' && <ClientLabs c={client} />}
       {tab === 'messages' && <Messages c={client} />}
       {tab === 'progress' && <Progress c={client} />}
@@ -215,6 +217,7 @@ export function Overview({ c }: { c: Profile }) {
         {data.last ? <div className="small">Last sent {ago(data.last.submitted_at).toLowerCase()} · {data.last.reviewed_at ? 'reviewed' : <b style={{ color: 'var(--berry)' }}>waiting for your review</b>}</div> : <div className="small muted">No check-ins yet</div>}
         <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => nav(`/clients/${c.id}/checkins`)}>Open check-ins</button>
       </div>
+      <AppraisalOverview c={c} />
       <WearableSummary clientId={c.id} name={c.full_name.split(' ')[0]} />
       <div className="card" style={{ border: '1.5px solid var(--pink)' }}>
         <div className="between" style={{ marginBottom: 6 }}>

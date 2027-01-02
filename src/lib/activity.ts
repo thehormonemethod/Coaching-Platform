@@ -6,7 +6,7 @@ import type { Checkin, Metric } from './types'
 import type { WLog } from './workouts'
 
 export const ACTIVITY_DAYS = 7
-export type ActivityKind = 'workout' | 'checkin' | 'weighin'
+export type ActivityKind = 'workout' | 'checkin' | 'weighin' | 'appraisal'
 export interface Activity {
   id: string; kind: ActivityKind; client_id: string
   /** When it happened, and the coach's local day it falls on */
@@ -49,11 +49,12 @@ function workoutDetail(l: WLog) {
 export async function recentActivity(): Promise<Activity[]> {
   const first = addDays(new Date(), 1 - ACTIVITY_DAYS); first.setHours(0, 0, 0, 0)
   const since = isoDay(first)
-  const [logs, checkins, metrics] = await Promise.all([
+  const [logs, checkins, metrics, appraisals] = await Promise.all([
     supabase.from('workout_logs').select('*').gte('done_on', since).order('done_on', { ascending: false }),
     supabase.from('checkins').select('id, client_id, kind, submitted_at, reviewed_at, photo_paths').neq('kind', 'intake').gte('submitted_at', first.toISOString()).order('submitted_at', { ascending: false }),
     // Goes back further than a week so each number can be compared with the one before it
     supabase.from('metric_entries').select('*').gte('measured_on', isoDay(addDays(first, -90))).order('measured_on', { ascending: false }).order('created_at', { ascending: false }),
+    supabase.from('appraisals').select('id, client_id, submitted_at').gte('submitted_at', first.toISOString()),
   ])
   const all = (must(metrics) ?? []) as Entry[]
   const out: Activity[] = []
@@ -67,6 +68,9 @@ export async function recentActivity(): Promise<Activity[]> {
     const photos = c.photo_paths?.length ? count(c.photo_paths.length, 'photo') : ''
     if (c.kind === 'weighin') out.push({ ...base, kind: 'weighin', what: 'logged a weigh-in', detail: [nums, photos].filter(Boolean).join(', '), to: `/clients/${c.client_id}/progress` })
     else out.push({ ...base, kind: 'checkin', what: 'sent a check-in', detail: c.reviewed_at ? 'Reviewed' : 'Waiting for your review', to: `/clients/${c.client_id}/checkins?c=${c.id}` })
+  }
+  for (const a of appraisals.data ?? []) {
+    out.push({ id: a.id, kind: 'appraisal', client_id: a.client_id, at: a.submitted_at, day: isoDay(new Date(a.submitted_at)), timed: true, what: 'finished a health appraisal', detail: 'Results are ready', to: `/clients/${a.client_id}/appraisal` })
   }
   // Numbers added on their own: a quick weight from Home, or one the coach typed in on Progress
   const loose = new Map<string, Entry[]>()

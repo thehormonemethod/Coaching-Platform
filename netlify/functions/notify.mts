@@ -37,6 +37,16 @@ export default async (req: Request) => {
     const { data: c } = await admin.from('checkins').select('id, client_id').eq('id', b.new_weighin_id).single()
     if (c?.client_id === me.id) await pushTo(me.coach_id, { title: 'New weigh-in', body: `${first(me.full_name)} logged her weekly weigh-in`, url: `/clients/${me.id}/progress` })
   }
+  // Client finished her health appraisal
+  if (b.new_appraisal_id && me.role === 'client' && me.coach_id) {
+    const { data: a } = await admin.from('appraisals').select('client_id, submitted_at').eq('id', b.new_appraisal_id).single()
+    if (a?.client_id === me.id && a.submitted_at) await pushTo(me.coach_id, { title: 'Health appraisal done', body: `${first(me.full_name)}'s results are ready`, url: `/clients/${me.id}/appraisal` })
+  }
+  // Coach sent her a health appraisal
+  if (b.appraisal_client_id && me.role === 'coach') {
+    const { data: p } = await admin.from('profiles').select('coach_id').eq('id', b.appraisal_client_id).single()
+    if (p?.coach_id === me.id) await tellClient(b.appraisal_client_id, { title: 'Your health appraisal is ready', body: 'Do it a part at a time if you like. It saves as you go 🤎', url: '/appraisal' })
+  }
   // Coach uploaded a new protocol
   if (b.protocol_client_id && me.role === 'coach') {
     const { data: p } = await admin.from('profiles').select('coach_id').eq('id', b.protocol_client_id).single()

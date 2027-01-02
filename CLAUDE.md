@@ -35,3 +35,6 @@ The coach sees a client's app at `/view-as/<client id>` inside a phone frame, si
 
 ## Progress photos
 `src/lib/photos.ts` gathers every photo of a client: those sent with check-ins and weigh-ins (`checkins.photo_paths`) and those the coach adds. Coach-added ones have no table row: the file name in the `photos` bucket says it all, `<client id>/progress/<date>_<front|side|back>_<time>.jpg`. Client Home shows no weight or photos on purpose (Sammie's call); they live on `/progress`, behind the My progress button.
+
+## Health appraisal
+Clients answer it when they start, then every `profiles.appraisal_every` weeks (8). `profiles.appraisal_from` is when she was asked: new profiles get it automatically, older clients are empty until Sammie presses Send one now. `src/lib/appraisal.ts` has the scoring and due dates for the app and the reminder function. Answers are saved by position, so never reorder or remove a question in `src/lib/appraisalQuestions.ts`. Sammie's call: no helpline, "see your GP" or "not a diagnosis" wording in the appraisal or on Labs, and clients see words, not scores.

@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { metricSummary, useLoad } from '../lib/data'
 import { isoDay } from '../lib/dates'
 import { ProgressChart } from '../components/ProgressChart'
+import { AppraisalProgressCard } from './AppraisalPage'
 import ProgressPhotos from '../components/ProgressPhotos'
 
 /** Weight, measurements and photos in one place, opened from the My progress button on Home. */
@@ -38,6 +39,7 @@ export default function ProgressPage() {
         </form>
         {err && <p className="error" style={{ margin: '8px 0 0' }}>{err}</p>}
       </div>
+      <AppraisalProgressCard />
       <ProgressPhotos clientId={p.id} />
     </>
   )

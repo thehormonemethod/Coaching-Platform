@@ -6,8 +6,8 @@ import { addDays, isoDay, nice } from '../lib/dates'
 import type { Profile } from '../lib/types'
 import { Empty, Icon, Loading } from '../components/ui'
 
-const KINDS: ['all' | ActivityKind, string, string][] = [['all', 'All', 'Nothing logged in the last 7 days'], ['workout', 'Workouts', 'No workouts in the last 7 days'], ['checkin', 'Check-ins', 'No check-ins in the last 7 days'], ['weighin', 'Weigh-ins', 'No weigh-ins in the last 7 days']]
-const ICONS: Record<ActivityKind, string> = { workout: 'dumbbell', checkin: 'check', weighin: 'chart' }
+const KINDS: ['all' | ActivityKind, string, string][] = [['all', 'All', 'Nothing logged in the last 7 days'], ['workout', 'Workouts', 'No workouts in the last 7 days'], ['checkin', 'Check-ins', 'No check-ins in the last 7 days'], ['weighin', 'Weigh-ins', 'No weigh-ins in the last 7 days'], ['appraisal', 'Appraisals', 'No appraisals in the last 7 days']]
+const ICONS: Record<ActivityKind, string> = { workout: 'dumbbell', checkin: 'check', weighin: 'chart', appraisal: 'doc' }
 const FIRST = 5
 
 /** What clients have been doing: workouts, check-ins, weigh-ins and measurements, newest first. */
