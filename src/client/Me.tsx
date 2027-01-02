@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, upload } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { metricSummary, useLoad } from '../lib/data'
-import { ProgressChart } from '../components/ProgressChart'
 import { enablePush, isInstalled, pushEnabled } from '../lib/push'
 import InstallGuide from './InstallGuide'
 import { viewAs } from '../lib/viewAs'
@@ -11,7 +9,6 @@ import { Avatar } from '../components/ui'
 export default function Me() {
   const { profile, refresh } = useAuth()
   const p = profile!
-  const { data: metrics } = useLoad(() => metricSummary(p.id))
   const [push, setPush] = useState(false)
   const [msg, setMsg] = useState('')
   const [guide, setGuide] = useState(false)
@@ -29,11 +26,6 @@ export default function Me() {
       <div className="row">
         <label style={{ cursor: 'pointer' }} aria-label="Change your photo"><Avatar name={p.full_name} path={p.avatar_path} size="lg" /><input type="file" accept="image/*" className="hide" onChange={(e) => e.target.files?.[0] && photo(e.target.files[0])} /></label>
         <div><h1 style={{ fontSize: 28 }}>{p.full_name}</h1><div className="small muted">{p.plan_name}</div></div>
-      </div>
-
-      <div className="card tight">
-        <h2 style={{ marginBottom: 6 }}>Your progress</h2>
-        {metrics && <ProgressChart compact metrics={metrics} empty="Your numbers show up here after your first check-in." />}
       </div>
 
       <div className="card tight stack">

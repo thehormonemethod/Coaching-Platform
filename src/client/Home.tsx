@@ -1,10 +1,9 @@
-import { LineChart } from '../components/ProgressChart'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/data'
-import type { Habit, HabitLog, Metric } from '../lib/types'
+import type { Habit, HabitLog } from '../lib/types'
 import { isoDay, nice } from '../lib/dates'
 import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import { checkinStatus, weighinStatus } from './useCheckinStatus'
@@ -21,36 +20,27 @@ export default function Home() {
   const { profile } = useAuth()
   const p = profile!
   const today = isoDay()
-  const { data, reload } = useLoad(async () => {
-    const [status, weigh, habits, logs, weights, wdays] = await Promise.all([
+  const { data } = useLoad(async () => {
+    const [status, weigh, habits, logs, wdays] = await Promise.all([
       checkinStatus(p),
       weighinStatus(p),
       supabase.from('habits').select('*').eq('client_id', p.id).eq('active', true).order('sort'),
       supabase.from('habit_logs').select('*').eq('client_id', p.id).eq('day', today),
-      supabase.from('metric_entries').select('*').eq('client_id', p.id).eq('metric', 'weight').order('measured_on', { ascending: false }).limit(8),
       supabase.from('workout_days').select('id, done_at, workout:program_workouts(id, title, exercises)').eq('client_id', p.id).eq('on_date', today),
     ])
-    return { status, weigh, habits: (habits.data ?? []) as Habit[], weights: ((weights.data ?? []) as Metric[]).reverse(), logs: (logs.data ?? []) as HabitLog[], wdays: (wdays.data ?? []) as unknown as { id: string; done_at: string | null; workout: { id: string; title: string; exercises: unknown[] } | null }[] }
+    return { status, weigh, habits: (habits.data ?? []) as Habit[], logs: (logs.data ?? []) as HabitLog[], wdays: (wdays.data ?? []) as unknown as { id: string; done_at: string | null; workout: { id: string; title: string; exercises: unknown[] } | null }[] }
   })
   const [done, setDone] = useState<Record<string, boolean>>({})
   useEffect(() => { if (data) setDone(Object.fromEntries(data.logs.map((l) => [l.habit_id, l.done]))) }, [data])
-  const [w, setW] = useState('')
 
   async function toggle(h: Habit) {
     const v = !done[h.id]; setDone({ ...done, [h.id]: v })
     await supabase.from('habit_logs').upsert({ habit_id: h.id, client_id: p.id, day: today, done: v })
   }
-  async function logWeight(e: React.FormEvent) {
-    e.preventDefault(); const v = parseFloat(w); if (!v) return
-    await supabase.from('metric_entries').insert({ client_id: p.id, metric: 'weight', value: v, unit: 'kg', measured_on: today })
-    setW(''); reload()
-  }
 
   if (!data) return <Loading />
   const first = p.full_name.split(' ')[0] || 'lovely'
   const { status } = data
-  const ws = data.weights
-  const vals = ws.map((x) => Number(x.value))
   const lastReview = status.all.find((c) => c.review && c.reviewed_at && Date.now() - new Date(c.reviewed_at).getTime() < 7 * 86400000)
   return (
     <>
@@ -123,15 +113,11 @@ export default function Home() {
         ))}
       </div>
 
-      <div className="card tight">
-        <div className="between"><h2>Weight</h2>{vals.length > 0 && <b style={{ color: 'var(--plum)' }}>{vals[vals.length - 1]} kg</b>}</div>
-        {ws.length > 0 && <div style={{ marginTop: 8 }}><LineChart points={ws} unit="kg" height={150} width={340} /></div>}
-        <form className="row" style={{ marginTop: 14 }} onSubmit={logWeight}>
-          <label className="hide" htmlFor="w">Today's weight in kilos</label>
-          <input id="w" inputMode="decimal" placeholder="Today's weight (kg)" value={w} onChange={(e) => setW(e.target.value)} />
-          <button className="btn">Log</button>
-        </form>
-      </div>
+      <Link to="/progress" className="card tight row" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <span className="icon-chip"><Icon name="chart" /></span>
+        <span style={{ flex: 1 }}><b>My progress</b><span className="small muted" style={{ display: 'block' }}>Weight, measurements and photos</span></span>
+        <span style={{ color: 'var(--berry)' }}><Icon name="next" /></span>
+      </Link>
     </>
   )
 }

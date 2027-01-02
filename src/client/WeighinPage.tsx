@@ -35,7 +35,8 @@ export default function WeighinPage() {
   const [again, setAgain] = useState(false)
 
   if (!data) return <Loading />
-  const qs: Question[] = data.form?.questions ?? WEIGHIN
+  // Forms saved before clients could see their own photos still carry the old wording.
+  const qs: Question[] = (data.form?.questions ?? WEIGHIN).map((q) => (q.hint ? { ...q, hint: q.hint.replace('Only Sammie sees these.', 'Only you and Sammie see these.') } : q))
   const hints: Record<string, string> = {}
   for (const q of qs) { const m = q.metric && data.last[q.metric]; if (m) hints[q.id] = `Last time ${m.value} ${m.unit}` }
 
@@ -61,7 +62,7 @@ export default function WeighinPage() {
     <div className="stack" style={{ alignItems: 'center', textAlign: 'center', padding: '32px 0 8px' }}>
       <div style={{ fontFamily: 'var(--serif)', fontSize: 34, color: 'var(--plum)' }}>Weigh-in <em className="accent">saved</em></div>
       <p style={{ margin: 0, maxWidth: 300 }}>Your numbers are on your Progress charts. The next weigh-in opens <b>{data.status.nextOpensLabel}</b>.</p>
-      <Link to="/me" className="btn ghost sm">See my progress</Link>
+      <Link to="/progress" className="btn ghost sm">See my progress</Link>
       <button className="btn quiet sm" onClick={() => setAgain(true)}>Redo this week's</button>
     </div>
   )

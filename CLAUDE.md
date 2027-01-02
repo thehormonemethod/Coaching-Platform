@@ -32,3 +32,6 @@ Netlify sometimes builds a PR's deploy preview from GitHub's merge ref before it
 
 ## "View their app" (the eye icon)
 The coach sees a client's app at `/view-as/<client id>` inside a phone frame, signed in as herself (`src/lib/viewAs.ts`). Every change is turned away in `readOnlyFetch`. Two things to keep in mind when adding to the client app: anything that saves by itself on load (like marking messages read) must check `viewAs` first, and any query that relies on the database to hide rows needs the same filter for `viewAs`, because the coach can read more than the client. A function of ours that only looks something up needs adding to `READ_FNS`, or a page that calls it on load will keep redrawing.
+
+## Progress photos
+`src/lib/photos.ts` gathers every photo of a client: those sent with check-ins and weigh-ins (`checkins.photo_paths`) and those the coach adds. Coach-added ones have no table row: the file name in the `photos` bucket says it all, `<client id>/progress/<date>_<front|side|back>_<time>.jpg`. Client Home shows no weight or photos on purpose (Sammie's call); they live on `/progress`, behind the My progress button.

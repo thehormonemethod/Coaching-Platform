@@ -29,6 +29,7 @@ import ProtocolsPage from './client/ProtocolsPage'
 import CallPage from './client/CallPage'
 import ChatPage from './client/ChatPage'
 import Me from './client/Me'
+import ProgressPage from './client/ProgressPage'
 import Train, { DoWorkout } from './client/Train'
 import Food from './client/Food'
 import PlanWeek from './client/PlanWeek'
@@ -85,6 +86,7 @@ function Gate() {
         <Route path="chat" element={<ChatPage />} />
         <Route path="call/:invite" element={<CallPage />} />
         <Route path="me" element={<Me />} />
+        <Route path="progress" element={<ProgressPage />} />
         <Route path="intake/:id" element={<IntakePage />} />
         <Route path="cycle" element={<CyclePage />} />
         <Route path="notifications" element={<NotificationsPage />} />
