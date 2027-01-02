@@ -5,8 +5,8 @@ import { isoDay, nice } from '../lib/dates'
 import { addDaysIso } from '../lib/schedule'
 import { Empty, Loading, Modal } from './ui'
 
-/** The ten things a client can log herself, outside her program. */
-export const ACTIVITY_KINDS = ['Walk', 'Run', 'Hike', 'Cycle', 'Swim', 'Pilates', 'Yoga', 'Strength', 'HIIT', 'Other'] as const
+/** The things a client can log herself, outside her program. */
+export const ACTIVITY_KINDS = ['Walk', 'Run', 'Hike', 'Cycle', 'Swim', 'Pilates', 'Yoga', 'Strength', 'HIIT', 'Muay Thai', 'Other'] as const
 /** These also get a distance. */
 const WITH_DISTANCE = new Set(['Walk', 'Run', 'Hike', 'Cycle', 'Swim'])
 
