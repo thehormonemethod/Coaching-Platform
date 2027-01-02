@@ -9,6 +9,7 @@ import type { Checkin, CheckinForm, Habit, Note, Profile, Protocol, Task } from 
 import { age, ago, isoDay, nice } from '../lib/dates'
 import { CLIENT_TAGS, METRICS } from '../lib/defaults'
 import { ProgressChart } from '../components/ProgressChart'
+import ProgressPhotos from '../components/ProgressPhotos'
 import { ScheduleFields } from '../components/ScheduleFields'
 import ClientWorkouts from './ClientWorkouts'
 import ClientNutrition from './ClientNutrition'
@@ -507,6 +508,7 @@ export function Progress({ c }: { c: Profile }) {
         </div>
         <button className="btn" style={{ alignSelf: 'flex-start' }}>Save</button>
       </form>
+      <div className="stack" style={{ gridColumn: '1 / -1', gap: 24 }}><ProgressPhotos clientId={c.id} coach /></div>
     </div>
   )
 }

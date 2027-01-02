@@ -76,7 +76,7 @@ export const WEIGHIN: Question[] = [
   { id: 'stomach', label: 'Stomach', hint: 'Across your belly button', type: 'number', unit: 'cm', metric: 'stomach' },
   { id: 'waist', label: 'Waist', hint: 'Narrowest point', type: 'number', unit: 'cm', metric: 'waist' },
   { id: 'thigh', label: 'Thigh', hint: 'Widest point, same leg each week', type: 'number', unit: 'cm', metric: 'thigh' },
-  { id: 'sp', label: 'Progress photos', hint: 'Same spot, same light, same outfit each week. Only Sammie sees these.', type: 'section' },
+  { id: 'sp', label: 'Progress photos', hint: 'Same spot, same light, same outfit each week. Only you and Sammie see these.', type: 'section' },
   { id: 'photos', label: 'Front, side and back', type: 'photos' },
 ]
 

@@ -1,3 +1,4 @@
+import { PhotoSlots } from './ProgressPhotos'
 import { useEffect, useMemo, useState } from 'react'
 import type { Answer, Question } from '../lib/types'
 
@@ -152,10 +153,7 @@ function QuestionCard({ q, v, set, photos, onPhotos, extra }: { q: Question; v: 
           })}
         </div>
       )}
-      {q.type === 'photos' && <>
-        <input id={id} type="file" accept="image/*" multiple onChange={(e) => onPhotos([...photos, ...Array.from(e.target.files ?? [])])} />
-        {photos.length > 0 && <div className="small">{photos.length} photo{photos.length > 1 ? 's' : ''} ready <button type="button" className="linkbtn" onClick={() => onPhotos([])}>Clear</button></div>}
-      </>}
+      {q.type === 'photos' && <PhotoSlots photos={photos} onPhotos={onPhotos} />}
     </div>
   )
 }

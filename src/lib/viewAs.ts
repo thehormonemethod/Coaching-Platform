@@ -19,7 +19,7 @@ export function isRead(method: string, url: string) {
   if (method === 'GET' || method === 'HEAD') return true
   const { pathname, searchParams } = new URL(url)
   if (method !== 'POST') return false
-  return pathname.startsWith('/storage/v1/object/sign/') || (pathname === '/auth/v1/token' && searchParams.get('grant_type') === 'refresh_token')
+  return pathname.startsWith('/storage/v1/object/sign/') || pathname.startsWith('/storage/v1/object/list/') || (pathname === '/auth/v1/token' && searchParams.get('grant_type') === 'refresh_token')
 }
 
 /** Our own functions that only look something up, so the page shows what she sees. */
