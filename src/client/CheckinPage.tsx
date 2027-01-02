@@ -88,7 +88,7 @@ export default function CheckinPage() {
         />
       ) : st.state === 'done' ? (
         <div className="stack" style={{ alignItems: 'center', textAlign: 'center', padding: '32px 0 8px' }}>
-          <div style={{ fontFamily: 'var(--serif)', fontSize: 34, color: 'var(--plum)' }}>Done, <em className="accent">legend</em></div>
+          <div style={{ fontFamily: 'var(--serif)', fontSize: 34, color: 'var(--plum)' }}>Check-in <em className="accent">sent</em></div>
           <p style={{ margin: 0, maxWidth: 300 }}>Your check-in is with Sammie. The next one opens <b>{st.opensLabel}</b> and is due by <b>{st.nextLabel}</b>.</p>
           <div className="hand">proud of you 🤎</div>
           <button className="btn ghost sm" onClick={() => setAgain(true)}>Send another one</button>

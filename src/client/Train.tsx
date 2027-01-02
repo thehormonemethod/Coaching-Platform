@@ -178,7 +178,7 @@ export function DoWorkout() {
 
   if (done) return (
     <div className="stack" style={{ alignItems: 'center', textAlign: 'center', padding: '48px 0 8px' }}>
-      <div style={{ fontFamily: 'var(--serif)', fontSize: 34, color: 'var(--plum)' }}>Done, <em className="accent">legend</em></div>
+      <div style={{ fontFamily: 'var(--serif)', fontSize: 34, color: 'var(--plum)' }}>Workout <em className="accent">done</em></div>
       <p style={{ margin: 0 }}>{w.title} is logged. Sammie can see it too.</p>
       <div className="hand">strong girl era 🤎</div>
       <button className="btn" onClick={() => nav('/train')}>Back to training</button>
