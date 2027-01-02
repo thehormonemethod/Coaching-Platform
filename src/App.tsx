@@ -34,6 +34,7 @@ import Train, { DoWorkout } from './client/Train'
 import Food from './client/Food'
 import PlanWeek from './client/PlanWeek'
 import IntakePage from './client/Intake'
+import AppraisalPage from './client/AppraisalPage'
 import Onboarding from './coach/Onboarding'
 import SetPassword from './pages/SetPassword'
 import ProtocolPrint from './pages/ProtocolPrint'
@@ -87,6 +88,7 @@ function Gate() {
         <Route path="call/:invite" element={<CallPage />} />
         <Route path="me" element={<Me />} />
         <Route path="progress" element={<ProgressPage />} />
+      <Route path="appraisal/*" element={<AppraisalPage />} />
         <Route path="intake/:id" element={<IntakePage />} />
         <Route path="cycle" element={<CyclePage />} />
         <Route path="notifications" element={<NotificationsPage />} />

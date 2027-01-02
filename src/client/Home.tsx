@@ -9,6 +9,7 @@ import { Avatar, Empty, Icon, Loading } from '../components/ui'
 import { checkinStatus, weighinStatus } from './useCheckinStatus'
 import { currentFocus, FocusList } from '../components/Focus'
 import { IntakeCard } from './Intake'
+import { AppraisalCard } from './AppraisalPage'
 import { CallHomeCard } from './CallPage'
 import InstallGuide from './InstallGuide'
 import { Bell } from './NotificationsPage'
@@ -50,6 +51,7 @@ export default function Home() {
       </div>
       <InstallGuide />
       <IntakeCard />
+      <AppraisalCard />
       <CallHomeCard />
 
       <div className="hero">

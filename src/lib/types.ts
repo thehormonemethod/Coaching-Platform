@@ -32,6 +32,9 @@ export interface Profile {
   contraception?: string | null
   tags: string[]
   intake_form_ids: string[]
+  /** When she was asked to do the health appraisal (empty: not doing them), and how many weeks between each */
+  appraisal_from?: string | null
+  appraisal_every?: number
   last_active_at: string | null
   created_at: string
 }

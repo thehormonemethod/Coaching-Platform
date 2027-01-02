@@ -51,7 +51,7 @@ export default function LabsView({ clientId }: { clientId: string }) {
       {data.tests.some((t) => t.pdf_path) && <div className="card tight list">
         {[...data.tests].reverse().filter((t) => t.pdf_path).map((t) => <button key={t.id} className="item" onClick={() => pdf(t)}><Icon name="doc" size={18} /><span style={{ flex: 1 }}>Report from {longDate(t.tested_on)}{t.lab ? ` · ${t.lab}` : ''}</span><span className="small muted">Open</span></button>)}
       </div>}
-      <div className="small muted" style={{ textAlign: 'center' }}>Ranges are a guide and vary between labs. Talk to your GP about any result that worries you.</div>
+      <div className="small muted" style={{ textAlign: 'center' }}>Ranges are a guide and vary between labs.</div>
     </div>
   )
 }
