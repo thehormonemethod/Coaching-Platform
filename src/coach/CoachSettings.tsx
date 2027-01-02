@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { enablePush, pushEnabled } from '../lib/push'
+import { ClaudeCard } from './ConnectClaude'
 
 export default function CoachSettings() {
   const { profile, refresh } = useAuth()
@@ -19,6 +20,7 @@ export default function CoachSettings() {
       <div className="card stack"><h2>Notifications</h2><p style={{ margin: 0 }} className="small">Get a ping on this device when a client messages you or sends a check-in.</p>
         {push ? <div className="notice">On for this device 🤍</div> : <button className="btn ghost" style={{ alignSelf: 'flex-start' }} onClick={async () => { const r = await enablePush(); setPush(r === 'ok'); if (r !== 'ok') setMsg(r) }}>Turn on notifications</button>}
       </div>
+      <ClaudeCard />
       <form className="card stack" onSubmit={savePw}><h2>Change password</h2><input aria-label="New password" type="password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} /><button className="btn" style={{ alignSelf: 'flex-start' }} disabled={pw.length < 8}>Change password</button></form>
       {msg && <div className="notice">{msg}</div>}
       <button className="btn ghost" style={{ alignSelf: 'flex-start' }} onClick={() => supabase.auth.signOut()}>Log out</button>
