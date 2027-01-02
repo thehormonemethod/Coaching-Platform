@@ -7,7 +7,8 @@ import { Empty, Loading, Modal } from './ui'
 const LONG: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }
 const SHORT: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }
 
-/** Compare two dates, then every photo by date. The coach can also add and remove photos. */
+/** Compare, then every photo by date. The coach can also add and remove photos.
+ * The coach's compare opens on her first and latest dates. A client's stays shut and empty until she picks both photos herself. */
 export default function ProgressPhotos({ clientId, coach }: { clientId: string; coach?: boolean }) {
   const { data, error, reload } = useLoad(() => loadPhotos(clientId), [clientId])
   const [adding, setAdding] = useState(false)
@@ -25,7 +26,7 @@ export default function ProgressPhotos({ clientId, coach }: { clientId: string; 
   const days = [...new Set(data.map((p) => p.day))]
   return (
     <>
-      {days.length > 1 && <Compare photos={data} card={card} />}
+      {days.length > 1 && (coach ? <Compare photos={data} card={card} /> : <ChooseCompare photos={data} card={card} />)}
       <div className={`${card} stack`}>
         <div className="between">
           <div><h2>{coach ? 'Progress photos' : 'All photos'}</h2>{coach && <div className="small muted">She can see and compare these in her app too.</div>}</div>
@@ -91,6 +92,63 @@ function Compare({ photos, card }: { photos: ProgressPhoto[]; card: string }) {
       </div>
       <div className="photo-compare">{pick('Before', before, setFrom)}{pick('After', after, setTo)}</div>
     </div>
+  )
+}
+
+/** The client's compare: nothing is chosen for her, so she only ever sees the two photos she picked. */
+function ChooseCompare({ photos, card }: { photos: ProgressPhoto[]; card: string }) {
+  const [open, setOpen] = useState(false)
+  const [chosen, setChosen] = useState<[string, string]>(['', ''])
+  const [picking, setPicking] = useState<0 | 1 | null>(null)
+  const shots = chosen.map((path) => photos.find((p) => p.path === path))
+  const name = (p: ProgressPhoto) => `${nice(p.day, SHORT)}${p.angle === 'other' ? '' : `, ${p.angle}`}`
+  const slot = (i: 0 | 1) => {
+    const p = shots[i]
+    const which = i ? 'second' : 'first'
+    return (
+      <div>
+        {p
+          ? <a href={p.url} target="_blank" rel="noreferrer"><img className="photo" src={p.url} alt={`${i ? 'Second' : 'First'} photo: ${name(p)}`} /></a>
+          : <button type="button" className="photo-slot" onClick={() => setPicking(i)}><b>+ {i ? 'Second' : 'First'} photo</b><span className="small muted">Tap to choose</span></button>}
+        {p && <div className="small" style={{ marginTop: 6 }}><b>{name(p)}</b><br /><button type="button" className="linkbtn" style={{ minHeight: 44 }} aria-label={`Change ${which} photo`} onClick={() => setPicking(i)}>Change</button></div>}
+      </div>
+    )
+  }
+  return (
+    <div className={`${card} stack`}>
+      <div className="between">
+        <h2>Compare photos</h2>
+        {open && <button type="button" className="linkbtn" style={{ minHeight: 44 }} onClick={() => { setOpen(false); setChosen(['', '']) }}>Close</button>}
+      </div>
+      {open
+        ? <div className="photo-compare">{slot(0)}{slot(1)}</div>
+        : <>
+            <p className="small muted" style={{ margin: 0 }}>Choose any two photos to see them side by side.</p>
+            <button type="button" className="btn" onClick={() => setOpen(true)}>Compare photos</button>
+          </>}
+      {picking !== null && (
+        <PickPhoto title={picking ? 'Choose the second photo' : 'Choose the first photo'} photos={photos.filter((p) => p.path !== chosen[1 - picking])} start={(shots[picking] ?? shots[1 - picking])?.angle}
+          onClose={() => setPicking(null)} onPick={(path) => { setChosen((c) => (picking ? [c[0], path] : [path, c[1]])); setPicking(null) }} />
+      )}
+    </div>
+  )
+}
+
+/** Every photo of one side, by date. Opens on the side already chosen, so the two are easy to match. */
+function PickPhoto({ title, photos, start, onPick, onClose }: { title: string; photos: ProgressPhoto[]; start?: Angle | 'other'; onPick: (path: string) => void; onClose: () => void }) {
+  const sides = [...ANGLES, 'other' as const].filter((a) => photos.some((p) => p.angle === a))
+  const [side, setSide] = useState(start && sides.includes(start) ? start : sides[0])
+  return (
+    <Modal title={title} onClose={onClose}>
+      {sides.length > 1 && <div className="chips" role="group" aria-label="Which side">{sides.map((s) => <button key={s} type="button" className={'chip' + (s === side ? ' on' : '')} aria-pressed={s === side} onClick={() => setSide(s)}>{angleLabel(s)}</button>)}</div>}
+      <div className="photo-grid">
+        {photos.filter((p) => p.angle === side).map((p) => (
+          <button key={p.path} type="button" className="photo-pick small" onClick={() => onPick(p.path)}>
+            <img className="photo" loading="lazy" src={p.url} alt={`${angleLabel(p.angle)} photo`} />{nice(p.day, SHORT)}
+          </button>
+        ))}
+      </div>
+    </Modal>
   )
 }
 
